@@ -1,10 +1,10 @@
 import { createPublicPageHandler } from '../server/public-page.mjs';
 import { createDiscoveryHandler } from '../server/sitemap.mjs';
 import { API_BASE, SITE_ORIGIN } from '../server/seo-http.mjs';
+import { deploymentTarget } from '../server/deployment-target.mjs';
 
 const options = {
-  apiBase: process.env.PUBLIC_API_BASE_URL || API_BASE,
-  siteOrigin: process.env.PUBLIC_SITE_URL || SITE_ORIGIN,
+  ...deploymentTarget({ apiBase: API_BASE, siteOrigin: SITE_ORIGIN }),
   preview: process.env.VERCEL_ENV === 'preview',
 };
 const pages = createPublicPageHandler({ ...options, render: async request => {

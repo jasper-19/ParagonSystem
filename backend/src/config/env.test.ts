@@ -34,3 +34,13 @@ test('production rejects connection-string TLS overrides', () => {
     assert.throws(validateEnvironment, /remove SSL parameters/);
   }
 });
+
+test('Render staging rejects production-shaped data connections', () => {
+  production();
+  process.env.RENDER_EXTERNAL_HOSTNAME = 'paragon-api-staging-wf4d.onrender.com';
+  process.env.API_BASE_URL = 'https://paragon-api-staging-wf4d.onrender.com';
+  assert.throws(validateEnvironment, /Staging API must use the staging/);
+  process.env.SUPABASE_URL = 'https://ggatqtibmizmwijchyqx.supabase.co';
+  process.env.DATABASE_URL = 'postgresql://fixture.ggatqtibmizmwijchyqx:fixture@aws-0-ap-northeast-2.pooler.supabase.com/postgres';
+  assert.doesNotThrow(validateEnvironment);
+});

@@ -36,7 +36,7 @@ test('deployed handler reads a relocated monorepo bundle independently of proces
   const bundleRoot = await realpath(await mkdtemp(join(tempBase, 'paragon-shell-')));
   const project = join(bundleRoot, 'frontend', 'ParagonWebApp');
   try {
-    for (const file of ['api/article/[slug].mjs', 'server/article-preview.mjs', 'server/article-shell.mjs']) {
+    for (const file of ['api/article/[slug].mjs', 'server/article-preview.mjs', 'server/article-shell.mjs', 'server/deployment-target.mjs']) {
       const target = join(project, file);
       await mkdir(dirname(target), { recursive: true });
       await copyFile(new URL(`../${file}`, import.meta.url), target);

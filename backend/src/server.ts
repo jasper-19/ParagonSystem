@@ -9,12 +9,14 @@ import app from "./app";
 import { initializeSocket } from "./realtime/socket";
 import { initializeDatabase } from "./config/db";
 import pool from "./config/db";
-import { validateEnvironment } from "./config/env";
+import { isRenderStaging, validateEnvironment } from "./config/env";
 import { specialIssueUploadConfig } from "./config/special-issue-upload";
 import { drainAuditLogs } from "./modules/activity-logs/activity-log.audit";
 import { closeNotificationStreams } from "./modules/notifications/notification.service";
 import { SupabasePrivatePdfStorage } from './storage/private-pdf-storage';
-import { assertPrivatePdfAccessPolicy } from './storage/private-pdf-policy';
+import { assertPrivatePdfAccessPolicy, pdfBucketName } from './storage/private-pdf-policy';
+import { supabase } from './config/storage';
+import { pdfConfig } from './config/pdf';
 import { assertPublicationMediaStorage } from './storage/publication-media-storage';
 import { assertAuthVersionSchema } from './security/auth-version';
 import { assertGoogleEmailSchema } from './security/google-email-schema';
@@ -50,6 +52,16 @@ async function startServer() {
   try {
     validateEnvironment();
     if (process.env.NODE_ENV === 'production') {
+      if (isRenderStaging() && process.env.PARAGON_STAGE_PROVISION_PDF_BUCKET === 'true') {
+        const bucket = pdfBucketName();
+        const current = await supabase.storage.getBucket(bucket);
+        if (!current.data && [current.error?.status, current.error?.statusCode].some(value => String(value) === '404')) {
+          const created = await supabase.storage.createBucket(bucket, {
+            public: false, allowedMimeTypes: ['application/pdf'], fileSizeLimit: pdfConfig.maxUploadBytes,
+          });
+          if (created.error) throw new Error('Could not provision staging PDF storage');
+        }
+      }
       await new SupabasePrivatePdfStorage().assertPrivate();
       await assertPrivatePdfAccessPolicy(pool);
       await assertPublicationMediaStorage(pool);
