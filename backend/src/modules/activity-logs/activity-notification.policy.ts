@@ -29,7 +29,8 @@ const messages: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   USERS: { CREATE: "An administrator account was created.", UPDATE: "An administrator account was updated." },
   AUTH: {
     CHANGE_PASSWORD: "An account password was changed.", SET_2FA: "Account two-factor authentication settings were changed.",
-    REVOKE_OTHER_SESSIONS: "Other account sessions were revoked.", LOGOUT_SESSION: "An account session was revoked.",
+    REVOKE_OTHER_SESSIONS: "Other account sessions were revoked.", REVOKE_SESSIONS: "All account sessions were revoked.",
+    LOGOUT_SESSION: "An account session was revoked.",
     LINK_GOOGLE: "An account was linked to Google.",
   },
 };

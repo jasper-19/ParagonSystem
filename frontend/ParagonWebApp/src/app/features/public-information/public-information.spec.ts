@@ -17,7 +17,7 @@ describe('Public information pages', () => {
     ['privacy-policy', 'Privacy Policy'],
     ['terms-of-service', 'Terms of Service'],
   ] as const;
-  const policyPages = ['ethics-policy', 'privacy-policy', 'terms-of-service'];
+  const policyPages = ['ethics-policy', 'terms-of-service'];
 
   function publicSettings(contactEmail: string): PublicGlobalSettings {
     return {
@@ -92,7 +92,8 @@ describe('Public information pages', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance).toBe(instance);
     expect(fixture.nativeElement.querySelector('h1')?.textContent?.trim()).toBe('Privacy Policy');
-    expect(fixture.nativeElement.textContent).toMatch(/draft for editorial review/i);
+    expect(fixture.nativeElement.textContent).not.toMatch(/draft for editorial review/i);
+    expect(fixture.nativeElement.querySelector('a[href="/join#applicant-privacy"]')).not.toBeNull();
 
     routeData.next({ page: 'contact-us' });
     fixture.detectChanges();

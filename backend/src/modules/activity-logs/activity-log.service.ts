@@ -15,7 +15,11 @@ export async function createActivityLog(
 ): Promise<ActivityLog> {
   const created =
     await repository.create(input);
+  emitCommittedActivityLog(created);
+  return created;
+}
 
+export function emitCommittedActivityLog(created: ActivityLog): void {
   try {
     emitActivityLogsUpdated({
       activityLogId:
@@ -38,7 +42,6 @@ export async function createActivityLog(
     }
   }
 
-  return created;
 }
 
 export async function getActivityLogFilterOptions(): Promise<{

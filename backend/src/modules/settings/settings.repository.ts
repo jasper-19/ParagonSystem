@@ -1,4 +1,5 @@
 import db from "../../config/db";
+import { rewriteManagedMediaUrl } from '../../storage/publication-media-path';
 import {
   DEFAULT_GENERAL_SETTINGS,
   DEFAULT_MAINTENANCE_SETTINGS,
@@ -15,6 +16,7 @@ function mapRow(row: any): GlobalSettings {
     general: {
       ...DEFAULT_GENERAL_SETTINGS,
       ...(row.general ?? {}),
+      logoUrl: rewriteManagedMediaUrl(typeof row.general?.logoUrl === 'string' ? row.general.logoUrl : DEFAULT_GENERAL_SETTINGS.logoUrl),
     },
     publishingMedia: {
       ...DEFAULT_PUBLISHING_MEDIA_SETTINGS,

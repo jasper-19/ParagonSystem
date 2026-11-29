@@ -46,8 +46,8 @@ function uploadedFile(filePath: string): UploadedPdfFile {
 class FakeStorage implements StorageService {
   uploaded: string[] = [];
   removed: string[][] = [];
+  pendingCleanup = new Set<string>();
   failUpload = false;
-  failRemove = false;
 
   async upload(): Promise<void> {}
 
@@ -58,12 +58,23 @@ class FakeStorage implements StorageService {
 
   async remove(paths: string[]): Promise<void> {
     this.removed.push(paths);
-    if (this.failRemove) throw new Error("remove failed");
   }
 
   getPublicUrl(objectKey: string): string {
     return `https://storage.example/${objectKey}`;
   }
+}
+
+const retiredPdf = { jobId: "job-id", storagePath: "special-issues/old.pdf" };
+
+function reserveUpload(storage: FakeStorage): SpecialIssueCreateDependencies["withReservedUpload"] {
+  return async (key, write) => {
+    assert.ok(!storage.uploaded.includes(key));
+    storage.pendingCleanup.add(key);
+    const result = await write({ query: () => { throw new Error("Unexpected test query"); } });
+    storage.pendingCleanup.delete(key);
+    return result;
+  };
 }
 
 function processed(filePath: string): ProcessedPdf {
@@ -94,9 +105,9 @@ function dependencies(
   return {
     processor,
     storage,
+    withReservedUpload: reserveUpload(storage),
     repository: {
       create,
-      enqueueStorageCleanup: async () => undefined,
     },
   };
 }
@@ -134,12 +145,13 @@ test("uploads a processed PDF before creating its database record", async () => 
     assert.equal(createdInput?.pdfMetadata?.optimizedSizeBytes, 600);
     assert.equal(createdInput?.pdfUrl, `https://storage.example/${storage.uploaded[0]}`);
     assert.deepEqual(storage.removed, []);
+    assert.equal(storage.pendingCleanup.size, 0);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
 });
 
-test("removes the uploaded object when the database insert fails", async () => {
+test("retains upload cleanup intent when the database insert fails", async () => {
   const directory = await mkdtemp(
     path.join(os.tmpdir(), "paragon-service-test-")
   );
@@ -159,13 +171,14 @@ test("removes the uploaded object when the database insert fails", async () => {
       /database failed/
     );
     assert.equal(storage.uploaded.length, 1);
-    assert.deepEqual(storage.removed, [[storage.uploaded[0]!]]);
+    assert.deepEqual([...storage.pendingCleanup], storage.uploaded);
+    assert.deepEqual(storage.removed, []);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
 });
 
-test("attempts cleanup after a failed storage upload", async () => {
+test("retains upload cleanup intent after a failed storage upload", async () => {
   const directory = await mkdtemp(
     path.join(os.tmpdir(), "paragon-service-test-")
   );
@@ -185,7 +198,8 @@ test("attempts cleanup after a failed storage upload", async () => {
       ),
       /upload failed/
     );
-    assert.equal(storage.removed.length, 1);
+    assert.deepEqual([...storage.pendingCleanup], storage.uploaded);
+    assert.deepEqual(storage.removed, []);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -204,20 +218,20 @@ function replacementDependencies(
       checkAvailability: async () => true,
     },
     storage,
+    withReservedUpload: reserveUpload(storage),
     repository: {
       findPdfMutationState: async id => ({
         id,
         pdfUrl: "https://storage.example/special-issues/old.pdf",
         storagePath: "special-issues/old.pdf",
       }),
-      replacePdf: async (id, _expected, pdfUrl) => ({ id, pdfUrl }),
-      enqueueStorageCleanup: async () => undefined,
+      replacePdf: async (id, _expected, pdfUrl) => ({ issue: { id, pdfUrl }, retired: retiredPdf }),
       ...overrides,
     },
   };
 }
 
-test("replaces the database pointer before deleting the old PDF", async () => {
+test("replaces the database pointer and leaves the retired PDF for the worker", async () => {
   const directory = await mkdtemp(
     path.join(os.tmpdir(), "paragon-replacement-test-")
   );
@@ -240,8 +254,8 @@ test("replaces the database pointer before deleting the old PDF", async () => {
       uploadedFile(filePath),
       replacementDependencies(filePath, storage, {
         replacePdf: async (id, _expected, pdfUrl) => {
-          events.push("update-database");
-          return { id, pdfUrl };
+          events.push("commit-reference-and-cleanup-job");
+          return { issue: { id, pdfUrl }, retired: retiredPdf };
         },
       })
     );
@@ -249,15 +263,16 @@ test("replaces the database pointer before deleting the old PDF", async () => {
     assert.equal(result.id, "issue-id");
     assert.deepEqual(events, [
       "upload-new",
-      "update-database",
-      "remove:special-issues/old.pdf",
+      "commit-reference-and-cleanup-job",
     ]);
+    assert.deepEqual(storage.removed, []);
+    assert.equal(storage.pendingCleanup.size, 0);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
 });
 
-test("removes the new PDF when optimistic replacement conflicts", async () => {
+test("retains new PDF cleanup intent when optimistic replacement conflicts", async () => {
   const directory = await mkdtemp(
     path.join(os.tmpdir(), "paragon-replacement-test-")
   );
@@ -281,41 +296,8 @@ test("removes the new PDF when optimistic replacement conflicts", async () => {
       /replacement conflict/
     );
     assert.equal(storage.uploaded.length, 1);
-    assert.deepEqual(storage.removed, [[storage.uploaded[0]!]]);
-  } finally {
-    await rm(directory, { recursive: true, force: true });
-  }
-});
-
-test("queues cleanup when deleting the replaced PDF fails", async () => {
-  const directory = await mkdtemp(
-    path.join(os.tmpdir(), "paragon-replacement-test-")
-  );
-  const filePath = path.join(directory, "input.pdf");
-  await writeFile(filePath, "pdf");
-  const storage = new FakeStorage();
-  storage.failRemove = true;
-  const queued: Array<{ path: string; reason: string }> = [];
-
-  try {
-    const result = await replaceIssuePdfWithDependencies(
-      "issue-id",
-      uploadedFile(filePath),
-      replacementDependencies(filePath, storage, {
-        enqueueStorageCleanup: async (storagePath, reason) => {
-          queued.push({ path: storagePath, reason });
-        },
-      })
-    );
-
-    assert.equal(result.id, "issue-id");
-    assert.deepEqual(queued, [
-      {
-        path: "special-issues/old.pdf",
-        reason: "special-issue-replacement",
-      },
-    ]);
-    assert.equal(storage.removed.length, 1);
+    assert.deepEqual([...storage.pendingCleanup], storage.uploaded);
+    assert.deepEqual(storage.removed, []);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -344,7 +326,7 @@ test("public list service rejects unpublished status filters", async () => {
 });
 
 for (const mutation of ["create", "replace"] as const) {
-  test(`${mutation} compensates storage when cancelled during upload`, async () => {
+  test(`${mutation} keeps cleanup pending when cancelled during upload`, async () => {
     const directory = await mkdtemp(path.join(os.tmpdir(), "paragon-cancel-test-"));
     const filePath = path.join(directory, "input.pdf");
     await writeFile(filePath, "pdf");
@@ -366,13 +348,14 @@ for (const mutation of ["create", "replace"] as const) {
             replacementDependencies(filePath, storage, {
               replacePdf: async () => {
                 committed = true;
-                return { id: "issue-id" };
+                return { issue: { id: "issue-id" }, retired: null };
               },
             }), controller.signal);
       await assert.rejects(operation, error =>
         error instanceof Error && (error as Error & { statusCode: number }).statusCode === 499);
       assert.equal(committed, false);
-      assert.deepEqual(storage.removed, [[storage.uploaded[0]!]]);
+      assert.deepEqual([...storage.pendingCleanup], storage.uploaded);
+      assert.deepEqual(storage.removed, []);
       await assert.rejects(access(filePath), { code: "ENOENT" });
     } finally {
       await rm(directory, { recursive: true, force: true });

@@ -1,7 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import bcrypt from 'bcrypt';
 import pool from '../config/db';
-import { requireMailConfiguration } from '../modules/auth/email-code.service';
 import { startGoogleOAuth } from '../modules/auth/google-oauth.service';
 import { assertGoogleEmailSchema } from '../security/google-email-schema';
 
@@ -14,7 +13,6 @@ async function main(): Promise<void> {
   if (process.env.NODE_ENV === 'production' && approval !== '--production-approved') {
     throw new Error('Explicit production approval is required.');
   }
-  requireMailConfiguration();
   startGoogleOAuth(); // Validate Google configuration without making a request.
   await assertGoogleEmailSchema(pool);
   // There is no distributed password. Password authentication is also rejected
@@ -37,7 +35,7 @@ async function main(): Promise<void> {
       VALUES ($1, 'CREATE', 'USERS', $1, $2::jsonb)`,
       [result.rows[0].id, JSON.stringify({ provisioning: 'operator-cli', accountType: 'developer', role: 'admin' })]);
     await client.query('COMMIT');
-    console.log('Developer account created. Use Google sign-in and complete email verification. No password was issued.');
+    console.log(`Developer account ${result.rows[0].id} created. Configure its authenticator before Google sign-in. No password was issued.`);
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;

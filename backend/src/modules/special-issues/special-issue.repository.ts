@@ -1,6 +1,8 @@
 import db from "../../config/db";
 import { isPrivatePdfKey, privatePdfUrl } from '../../storage/private-pdf-path';
+import { rewriteManagedMediaUrl } from '../../storage/publication-media-path';
 import { isDevelopmentMediaFileUrl } from "./development-media-url";
+import type { StorageUploadConnection } from "../../storage/storage-cleanup.repository";
 import type {
   IssueStatus,
   IssueType,
@@ -169,7 +171,7 @@ function safeStoredMediaUrl(value: unknown, type: "image" | "pdf"): string {
   try {
     const url = new URL(candidate);
     if (url.protocol === "https:") {
-      return candidate;
+      return rewriteManagedMediaUrl(candidate);
     }
     if (process.env.NODE_ENV !== "production" && url.protocol === "http:") {
       const localBase = new URL(process.env.LOCAL_STORAGE_URL || "http://localhost:3000/uploads");
@@ -254,7 +256,7 @@ export async function findBySlug(
     : null;
 }
 
-export async function create(data: CreateSpecialIssueRecord) {
+export async function create(data: CreateSpecialIssueRecord, connection: StorageUploadConnection = db) {
 
   if (!data) {
     throw new Error("Issue data is missing");
@@ -272,7 +274,7 @@ export async function create(data: CreateSpecialIssueRecord) {
         : null;
 
   try {
-    const result = await db.query(
+    const result = await connection.query(
       `INSERT INTO special_issues
       (
         title,
@@ -330,7 +332,8 @@ export async function create(data: CreateSpecialIssueRecord) {
   }
 }
 
-export async function update(id: string, data: unknown) {
+export async function update(id: string, data: unknown,
+  audit?: ReturnType<typeof import('../activity-logs/activity-log.audit').transactionAuditLog>) {
 
   if (!id) throw new Error("Missing issue ID");
   if (!data) throw new Error("Issue update data is missing");
@@ -366,8 +369,10 @@ export async function update(id: string, data: unknown) {
     throw Object.assign(new Error("No valid fields provided for update"), { statusCode: 400 });
   }
 
+  const client = audit ? await db.connect() : undefined;
   try {
-    const result = await db.query(
+    if (client) await client.query('BEGIN');
+    const result = await (client ?? db).query(
       `UPDATE special_issues
        SET ${set.join(", ")}, updated_at = NOW()
        WHERE id = $${values.length + 1}
@@ -379,10 +384,16 @@ export async function update(id: string, data: unknown) {
       throw Object.assign(new Error("Issue not found"), { statusCode: 404 });
     }
 
-    return mapRow(result.rows[0] as SpecialIssueRow);
+    const issue = mapRow(result.rows[0] as SpecialIssueRow);
+    const afterCommit = client && audit ? await audit(client) : undefined;
+    if (client) await client.query('COMMIT');
+    void afterCommit?.();
+    return issue;
   } catch (error) {
-    console.error("Error updating special issue:", error);
+    if (client) await client.query('ROLLBACK');
     throw error;
+  } finally {
+    client?.release();
   }
 }
 
@@ -391,6 +402,8 @@ export type PdfMutationState = {
   pdfUrl: string;
   storagePath: string | null;
 };
+
+export type RetiredPdf = { jobId: string; storagePath: string };
 
 export async function findPdfForDelivery(storagePath: string) {
   const result = await db.query(
@@ -425,20 +438,22 @@ export async function replacePdf(
   id: string,
   expected: PdfMutationState,
   pdfUrl: string,
-  metadata: PdfStorageMetadata
+  metadata: PdfStorageMetadata,
+  connection: StorageUploadConnection = db
 ) {
   const isLegacyInlinePdf =
     expected.storagePath === null &&
     expected.pdfUrl.startsWith("data:application/pdf;base64,");
   const optimisticPredicate = isLegacyInlinePdf
     ? "pdf_storage_path IS NULL"
-    : "pdf_url = $13 AND pdf_storage_path IS NOT DISTINCT FROM $14";
+    : "pdf_url = $14 AND pdf_storage_path IS NOT DISTINCT FROM $13";
   const optimisticParams = isLegacyInlinePdf
     ? []
-    : [expected.pdfUrl, expected.storagePath];
+    : [expected.pdfUrl];
 
-  const result = await db.query(
-    `UPDATE special_issues
+  const result = await connection.query<SpecialIssueRow & { cleanup_job_id: string | null }>(
+    `WITH updated AS (
+     UPDATE special_issues
      SET
        pdf_url = $1,
        pdf_storage_path = $2,
@@ -454,7 +469,15 @@ export async function replacePdf(
        updated_at = NOW()
      WHERE id = $12
        AND ${optimisticPredicate}
-     RETURNING ${SPECIAL_ISSUE_SELECT_COLUMNS}`,
+     RETURNING ${SPECIAL_ISSUE_SELECT_COLUMNS}
+    ), queued AS (
+     INSERT INTO paragon_internal.storage_cleanup_jobs (storage_path, reason)
+     SELECT $13::text, 'special-issue-replacement'
+     FROM updated WHERE $13::text IS NOT NULL AND $13::text <> $2
+     ON CONFLICT (storage_path) WHERE completed_at IS NULL DO NOTHING
+     RETURNING id
+    )
+    SELECT updated.*, (SELECT id FROM queued) AS cleanup_job_id FROM updated`,
     [
       pdfUrl,
       metadata.storagePath,
@@ -468,6 +491,7 @@ export async function replacePdf(
       metadata.compressionProfile,
       metadata.processor,
       id,
+      expected.storagePath,
       ...optimisticParams,
     ]
   );
@@ -478,7 +502,13 @@ export async function replacePdf(
       { statusCode: 409 }
     );
   }
-  return mapRow(result.rows[0] as SpecialIssueRow);
+  const row = result.rows[0];
+  return {
+    issue: mapRow(row),
+    retired: row.cleanup_job_id && expected.storagePath
+      ? { jobId: row.cleanup_job_id, storagePath: expected.storagePath }
+      : null,
+  };
 }
 
 export type RemoveArchivedResult =
@@ -487,7 +517,7 @@ export type RemoveArchivedResult =
   | {
       state: "deleted";
       id: string;
-      storagePath: string | null;
+      retired: RetiredPdf | null;
     };
 
 export async function removeArchived(
@@ -504,12 +534,18 @@ export async function removeArchived(
        WHERE id = $1
          AND status = 'archived'
        RETURNING id, pdf_storage_path
+     ), queued AS (
+       INSERT INTO paragon_internal.storage_cleanup_jobs (storage_path, reason)
+       SELECT pdf_storage_path, 'special-issue-delete' FROM deleted WHERE pdf_storage_path IS NOT NULL
+       ON CONFLICT (storage_path) WHERE completed_at IS NULL DO NOTHING
+       RETURNING id
      )
      SELECT
        target.id AS target_id,
        target.status,
        deleted.id AS deleted_id,
-       deleted.pdf_storage_path
+       deleted.pdf_storage_path,
+       (SELECT id FROM queued) AS cleanup_job_id
      FROM target
      LEFT JOIN deleted ON deleted.id = target.id`,
     [id]
@@ -521,29 +557,10 @@ export async function removeArchived(
   return {
     state: "deleted",
     id: String(row.deleted_id),
-    storagePath: row.pdf_storage_path
-      ? String(row.pdf_storage_path)
+    retired: row.cleanup_job_id && row.pdf_storage_path
+      ? { jobId: String(row.cleanup_job_id), storagePath: String(row.pdf_storage_path) }
       : null,
   };
-}
-
-export async function enqueueStorageCleanup(
-  storagePath: string,
-  reason: string,
-  errorMessage: string
-): Promise<void> {
-  await db.query(
-    `INSERT INTO paragon_internal.storage_cleanup_jobs
-       (storage_path, reason, last_error)
-     VALUES ($1, $2, $3)
-     ON CONFLICT (storage_path)
-     WHERE completed_at IS NULL
-     DO UPDATE SET
-       reason = EXCLUDED.reason,
-       last_error = EXCLUDED.last_error,
-       updated_at = NOW()`,
-    [storagePath, reason, errorMessage.slice(0, 500)]
-  );
 }
 
 export async function getDashboardSummary() {

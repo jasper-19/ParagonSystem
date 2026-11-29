@@ -1,6 +1,7 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { Request, Response } from "express";
 import jwt, { JwtPayload } from "jsonwebtoken";
+import { developerAuthenticatorFingerprint, developerAuthenticatorSecret } from './developer-authenticator';
 
 const TOKEN_ISSUER = "paragon-api";
 const TOKEN_AUDIENCE = "paragon-admin";
@@ -8,6 +9,7 @@ const TOKEN_LIFETIME = "8h";
 const TOKEN_MAX_AGE_MS = 8 * 60 * 60 * 1000;
 
 export type AuthRole = "admin" | "staff";
+export type VerifiedFactor = 'email' | 'authenticator';
 
 export interface AuthTokenPayload extends JwtPayload {
   sub: string;
@@ -16,6 +18,8 @@ export interface AuthTokenPayload extends JwtPayload {
   staffId?: string;
   credentials?: string;
   authVersion?: string;
+  mfa?: VerifiedFactor;
+  authenticator?: string;
 }
 
 export type AuthTokenSource = "bearer" | "cookie";
@@ -91,6 +95,8 @@ export function signAuthToken(input: {
   staffId?: string;
   passwordHash?: string;
   authVersion?: string;
+  mfa?: VerifiedFactor;
+  authenticator?: string;
 }): string {
   return jwt.sign(
     {
@@ -99,6 +105,8 @@ export function signAuthToken(input: {
       ...(input.staffId ? { staffId: input.staffId } : {}),
       ...(input.passwordHash ? { credentials: credentialFingerprint(input.passwordHash) } : {}),
       ...(input.authVersion !== undefined ? { authVersion: input.authVersion } : {}),
+      ...(input.mfa ? { mfa: input.mfa } : {}),
+      ...(input.authenticator ? { authenticator: input.authenticator } : {}),
     },
     getJwtSecret(),
     {
@@ -126,10 +134,17 @@ export function verifyAuthToken(token: string): AuthTokenPayload {
     (payload.sub !== "env-admin" &&
       (typeof payload.sid !== "string" || typeof payload.credentials !== "string" ||
        !validAuthVersion(payload.authVersion))) ||
-    (payload.sub === "env-admin" && process.env.NODE_ENV === "production" &&
-      process.env.ALLOW_ENV_ADMIN !== "true")
+    (process.env.NODE_ENV === "production" &&
+      (payload.sub === "env-admin" ||
+       (payload.role === "admin" && payload.mfa !== 'email' && payload.mfa !== 'authenticator')))
   ) {
     throw new Error("Invalid authentication token");
+  }
+  if (payload.mfa === 'authenticator') {
+    const secret = developerAuthenticatorSecret(payload.sub);
+    if (!secret || payload.authenticator !== developerAuthenticatorFingerprint(secret)) {
+      throw new Error("Invalid authentication token");
+    }
   }
 
   return payload as AuthTokenPayload;

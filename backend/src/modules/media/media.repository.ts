@@ -1,6 +1,8 @@
 import db from "../../config/db";
 import { MediaType } from "./media.schema";
 import { mediaStoragePaths } from "./media-storage-paths";
+import { sanitizeArticleHtml } from '../../security/sanitize-html';
+import { isManagedMediaObject, mediaDeliveryMode, mediaPublicationUrls } from '../../storage/publication-media-path';
 
 type MediaRow = {
   id: string;
@@ -20,7 +22,7 @@ type MediaRow = {
 };
 
 function getApiBaseUrl(): string {
-  return process.env.API_BASE_URL || `http://localhost:${process.env.PORT || 5000}`;
+  return (process.env.API_BASE_URL || `http://localhost:${process.env.PORT || 5000}`).replace(/\/$/, '');
 }
 
 function buildMediaFileUrl(id: string): string {
@@ -243,6 +245,42 @@ export async function findStorageById(id: string): Promise<{ id: string; storage
   };
 }
 
+export async function hasPublishedMediaReference(path: string, ids: string[], connection: Pick<typeof db, 'query'> = db): Promise<boolean> {
+  const urls = [...new Set(ids.length ? ids.flatMap(id => mediaPublicationUrls(path, id)) : mediaPublicationUrls(path))];
+  const direct = await connection.query<{ published: boolean }>(`WITH candidates AS (
+    SELECT array_agg(md5(url)) AS digests FROM unnest($1::text[]) AS url
+  ) SELECT EXISTS (
+    SELECT 1 FROM articles, candidates WHERE LOWER(status::text) = 'published'
+      AND md5(image) = ANY(digests) AND image = ANY($1)
+    UNION ALL
+    SELECT 1 FROM special_issues, candidates WHERE status = 'published' AND (
+      (md5(cover_image) = ANY(digests) AND cover_image = ANY($1)) OR
+      (md5(pdf_url) = ANY(digests) AND pdf_url = ANY($1))
+    )
+    UNION ALL
+    SELECT 1 FROM system_settings WHERE id = 1 AND general->>'logoUrl' = ANY($1)
+  ) AS published`, [urls]);
+  if (direct.rows[0]?.published) return true;
+
+  // Preselect only plausible records, then authorize solely from the sanitized
+  // link actually visible to readers. Text, dropped markup and comments confer no access.
+  const articles = await connection.query<{ content: string }>(`SELECT content FROM articles
+    WHERE LOWER(status::text) = 'published' AND
+      (content LIKE '%/api/media/%' OR content LIKE '%/storage/v1/object/public/%')
+      AND content LIKE ANY($1::text[])`,
+    [urls.map(url => `%${url.replace(/[\\%_]/g, '\\$&')}%`)]);
+  const known = new Set(urls);
+  return articles.rows.some(row => {
+    const links = sanitizeArticleHtml(row.content ?? '').matchAll(/<a\b[^>]*?\shref="([^"]+)"[^>]*>/gi);
+    return [...links].some(link => known.has(link[1]!));
+  });
+}
+
+export async function findMediaIdsByStoragePath(path: string): Promise<string[]> {
+  const result = await db.query<{ id: string }>('SELECT id FROM media_files WHERE storage_path = $1', [path]);
+  return result.rows.map(row => String(row.id));
+}
+
 export type CreateMediaInput = {
   fileName: string;
   diskName: string;
@@ -317,8 +355,11 @@ export async function remove(id: string): Promise<{ id: string; storagePath: str
   try {
     await client.query('BEGIN');
     await client.query("SET LOCAL lock_timeout = '5s'");
-    // Prevent an article publication racing the usage check and deletion.
-    await client.query('LOCK TABLE articles, media_files IN SHARE ROW EXCLUSIVE MODE');
+    // Serialize publication-reference writers until the metadata deletion commits.
+    const protectedDelivery = mediaDeliveryMode() !== 'legacy';
+    await client.query(protectedDelivery
+      ? 'LOCK TABLE articles, special_issues, media_files, system_settings IN SHARE ROW EXCLUSIVE MODE'
+      : 'LOCK TABLE articles, media_files IN SHARE ROW EXCLUSIVE MODE');
     const usage = await findPublishedArticleUsageByMediaId(id, client);
 
     if (usage.length > 0) {
@@ -329,6 +370,14 @@ export async function remove(id: string): Promise<{ id: string; storagePath: str
           usage,
         }
       );
+    }
+
+    if (protectedDelivery) {
+      const { rows } = await client.query<{ storage_path: string }>('SELECT storage_path FROM media_files WHERE id = $1', [id]);
+      const path = rows[0]?.storage_path;
+      if (path && isManagedMediaObject(path) && await hasPublishedMediaReference(path, [id], client)) {
+        throw Object.assign(new Error('Media is currently used by published content.'), { statusCode: 409 });
+      }
     }
 
     const result = await client.query(

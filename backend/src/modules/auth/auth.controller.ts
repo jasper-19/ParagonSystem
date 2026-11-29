@@ -8,12 +8,14 @@ import * as userService from "../users/user.service";
 import { findByUsername } from '../users/user.repository';
 import * as staffRepository from "../staff/staff.repository";
 import * as sessionRepository from "./session.repository";
-import { auditLog } from "../activity-logs/activity-log.audit";
+import { auditLog, transactionAuditLog } from "../activity-logs/activity-log.audit";
 import {
   AuthTokenPayload,
   clearAuthCookie,
+  credentialFingerprint,
   setAuthCookie,
   signAuthToken,
+  validAuthVersion,
 } from "../../security/auth-token";
 
 const authBenchmarkEnabled =
@@ -169,9 +171,7 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
     return;
   }
 
-  const envAdminEnabled =
-    process.env.NODE_ENV !== "production" ||
-    process.env.ALLOW_ENV_ADMIN === "true";
+  const envAdminEnabled = process.env.NODE_ENV !== "production";
   const adminUsername = process.env.ADMIN_USERNAME;
   const adminPasswordHash = process.env.ADMIN_PASSWORD_HASH;
   const adminStaffId = process.env.ADMIN_STAFF_ID;
@@ -236,7 +236,8 @@ export const changePassword = asyncHandler(async (req: Request, res: Response) =
   }
 
   const user = await userService.getUserById(subject);
-  if (!user) {
+  if (!user || !sessionId || !validAuthVersion(payload.authVersion) || user.authVersion !== payload.authVersion ||
+      credentialFingerprint(user.passwordHash) !== payload.credentials) {
     res.status(401).json({ error: "Invalid token" });
     return;
   }
@@ -247,18 +248,20 @@ export const changePassword = asyncHandler(async (req: Request, res: Response) =
     return;
   }
 
-  await userService.updateUser(subject, { password: newPassword });
-  clearAuthCookie(res);
-  await auditLog(req, "CHANGE_PASSWORD", "AUTH", `Changed password for user ${subject}`, {
-    resourceId: subject,
+  const updated = await userService.changePasswordForSession({
     userId: subject,
-  });
-
-  // Revoke all other sessions as a safety measure after a password change.
-  await sessionRepository.revokeAllOtherSessions(subject, sessionId);
-  await auditLog(req, "REVOKE_OTHER_SESSIONS", "AUTH", "Revoked other sessions after password change", {
-    resourceId: subject,
-  });
+    sessionId,
+    authVersion: payload.authVersion,
+    currentPasswordHash: user.passwordHash,
+    audit: transactionAuditLog(req, "CHANGE_PASSWORD", "AUTH", "Changed password and revoked all sessions", {
+      resourceId: subject, userId: subject, details: { sessionsRevoked: true },
+    }),
+  }, newPassword);
+  if (!updated) {
+    res.status(401).json({ error: "Account or session changed. Please sign in again." });
+    return;
+  }
+  clearAuthCookie(res);
 
   res.json({ ok: true });
 });
@@ -610,10 +613,10 @@ export const me = asyncHandler(async (req: Request, res: Response) => {
   }
 
   res.json({
-    user:
-      userService.toPublicUser(
-        profile.user
-      ),
+    user: {
+      ...userService.toPublicUser(profile.user),
+      ...(profile.user.role === 'admin' ? { twoFaEnabled: true, twoFaRequired: true } : {}),
+    },
 
     staff:
       profile.staff,

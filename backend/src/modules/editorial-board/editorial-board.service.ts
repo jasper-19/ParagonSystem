@@ -171,9 +171,18 @@ export async function satisfyBoard(id: string, satisfied: boolean) {
   return repository.satisfyBoard(id, satisfied);
 }
 
+export async function assignApplicationToActiveBoard(input: AssignApplicationToBoardInput, audit?: repository.AssignmentAudit) {
+  const board = await getActiveBoard();
+  if (!board) {
+    throw Object.assign(new Error("An active editorial board is required"), { statusCode: 409 });
+  }
+  return assignApplicationToBoard(board.id, input, audit);
+}
+
 export async function assignApplicationToBoard(
   boardId: string,
-  input: AssignApplicationToBoardInput
+  input: AssignApplicationToBoardInput,
+  audit?: repository.AssignmentAudit
 ) {
   if (!boardId) {
     throw Object.assign(
@@ -227,7 +236,7 @@ export async function assignApplicationToBoard(
       section,
       role,
       singlePersonRole,
-    });
+    }, audit);
 }
 
 //Public Mapper

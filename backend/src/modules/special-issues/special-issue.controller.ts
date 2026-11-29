@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import * as service from "./special-issue.service";
-import { auditLog } from "../activity-logs/activity-log.audit";
+import { auditLog, transactionAuditLog } from "../activity-logs/activity-log.audit";
 import { asyncHandler } from "../../utils/asyncHandler";
 import { sanitizeValue } from "../../middlewares/sanitize";
 import { completeSpecialIssueMutation } from "../../realtime/socket.events";
@@ -138,11 +138,11 @@ export const updateIssue = asyncHandler(
 
     const id = sanitizeValue(req.params["id"]) as string;
 
-    const issue = await completeSpecialIssueMutation(() => service.updateIssue(id, req.body));
-    await auditLog(req, "UPDATE", "SPECIAL_ISSUES", `Updated special issue: ${issue.title ?? id}`, {
+    const audit = transactionAuditLog(req, 'UPDATE', 'SPECIAL_ISSUES', 'Updated special issue', {
       resourceId: id,
-      details: { fields: Object.keys(req.body as Record<string, unknown>), status: issue.status },
+      details: { fields: Object.keys(req.body as Record<string, unknown>), status: req.body.status },
     });
+    const issue = await completeSpecialIssueMutation(() => service.updateIssue(id, req.body, audit));
 
     res.json(issue);
   }
@@ -182,11 +182,11 @@ export const updateIssueStatus = asyncHandler(
     const id = sanitizeValue(req.params["id"]) as string;
     const status = (req.body as { status: string }).status;
 
-    const issue = await completeSpecialIssueMutation(() => service.updateIssueStatus(id, status));
-    await auditLog(req, "UPDATE_STATUS", "SPECIAL_ISSUES", `Updated special issue status to ${status}: ${id}`, {
+    const audit = transactionAuditLog(req, 'UPDATE_STATUS', 'SPECIAL_ISSUES', 'Updated special issue status', {
       resourceId: id,
       details: { status },
     });
+    const issue = await completeSpecialIssueMutation(() => service.updateIssueStatus(id, status, audit));
 
     res.json(issue);
   }

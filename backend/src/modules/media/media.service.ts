@@ -8,6 +8,7 @@ import { mediaStoragePaths } from "./media-storage-paths";
 import { removeUnreferencedStorageObject } from "../../storage/storage-cleanup.repository";
 import db from "../../config/db";
 import { withStorageCancellation } from "../../storage/storage-fetch";
+import { mediaDeliveryMode } from '../../storage/publication-media-path';
 
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",
@@ -156,7 +157,8 @@ async function persistMediaObjects<T>(
     writesStarted = true;
     const results = await withStorageCancellation(AbortSignal.timeout(60_000), () => Promise.allSettled(objects.map(object => storageService.upload(
       object.path, object.buffer, { contentType: object.contentType, upsert: false,
-        ...(object.cacheControl ? { cacheControl: object.cacheControl } : {}) }
+        ...(mediaDeliveryMode() !== 'legacy' ? { cacheControl: '0' } :
+          object.cacheControl ? { cacheControl: object.cacheControl } : {}) }
     ))));
     const uploadFailure = results.find(result => result.status === 'rejected');
     if (uploadFailure?.status === 'rejected') throw uploadFailure.reason;

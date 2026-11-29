@@ -16,6 +16,14 @@ const httpsUrlSchema = z
     message: "Portfolio URL must use HTTPS",
   });
 
+// Keep recruitment choices aligned with the public Join position catalog.
+const recruitmentSpecializations = {
+  writer: ["News", "Sports", "Feature", "Column", "Editorial", "DevCom", "Literary"],
+  multimedia: ["Photojournalist", "Video Journalist"],
+  creative: ["Cartoonist", "Layout Artist"],
+  broadcast: ["News Anchor", "Field Reporter", "Mobile Journalist"],
+} as const;
+
 /** Schema for POST /api/applications */
 export const createApplicationSchema = z.object({
   fullName: z.string().trim().min(1, "Full name is required").max(255),
@@ -27,15 +35,19 @@ export const createApplicationSchema = z.object({
   selectedPositions: z
     .array(
       z.object({
-        positionId: z.string().min(1, "Position is required").max(50),
+        positionId: z.enum(["writer", "multimedia", "creative", "broadcast"]),
         categories: z
           .array(z.string().trim().min(1).max(100))
-          .max(20)
-          .default([]),
-      })
+          .min(1, "Select at least one specialization")
+          .max(20),
+      }).refine(({ positionId, categories }) => {
+        const allowed: readonly string[] = recruitmentSpecializations[positionId];
+        return new Set(categories).size === categories.length && categories.every(category => allowed.includes(category));
+      }, { path: ["categories"], message: "Select distinct specializations for this position" })
     )
     .min(1, "At least one position is required")
-    .max(10, "Too many selected positions"),
+    .max(10, "Too many selected positions")
+    .refine(choices => new Set(choices.map(choice => choice.positionId)).size === choices.length, "Select each position once"),
   motivation: z.string().min(1, "Motivation is required").max(5000),
   // Allow empty string or valid URL (some applicants may not have a portfolio)
   portfolioUrl: z.union([httpsUrlSchema, z.literal("")]).optional(),
@@ -55,7 +67,7 @@ export const updateStatusSchema = z.object({
 
 /** Schema for PATCH /api/applications/:id/interview */
 export const scheduleInterviewSchema = z.object({
-  interviewDate: z.iso.datetime({ offset: true, local: true, message: "Interview date must be a valid ISO date and time" }),
+  interviewDate: z.iso.datetime({ offset: true, message: "Interview date must include a timezone offset" }),
 });
 
 /** Schema for PATCH /api/applications/:id/interview-notes */
@@ -78,6 +90,7 @@ export const assignApplicationSchema = z.object({
 export const updateApplicationSettingsSchema = z
   .object({
     isOpen: z.boolean().optional(),
+    applicantPrivacyNotice: z.string().trim().min(20).max(5000).optional(),
     announcement: z
       .string()
       .trim()
@@ -88,6 +101,7 @@ export const updateApplicationSettingsSchema = z
   .refine(
     data =>
       data.isOpen !== undefined ||
+      data.applicantPrivacyNotice !== undefined ||
       data.announcement !== undefined,
     {
       message: "At least one settings field is required",

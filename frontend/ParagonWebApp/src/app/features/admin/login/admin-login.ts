@@ -1,4 +1,4 @@
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -27,10 +27,13 @@ export class AdminLoginComponent implements OnInit {
   readonly showPassword = signal(false);
   readonly capsLockOn = signal(false);
   readonly verificationPage = this.route.snapshot.data?.['verification'] === true;
-  readonly emailStep = signal(false);
+  readonly factor = signal<'email' | 'authenticator' | null>(null);
+  readonly emailStep = computed(() => this.factor() === 'email');
+  readonly codeStep = computed(() => this.factor() !== null);
   readonly routeReturnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
   readonly digitSlots = [0, 1, 2, 3, 4, 5];
   readonly googleLinkStep = signal(false);
+  readonly googleConfirmStep = signal(false);
   readonly maskedEmail = signal('');
   readonly message = signal('');
   readonly resendSeconds = signal(0);
@@ -68,18 +71,23 @@ export class AdminLoginComponent implements OnInit {
       finalize(() => this.loading.set(false)), takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: challenge => {
-        if (challenge.kind === 'email' && !this.verificationPage) {
+        const codeRequired = challenge.kind === 'email' || challenge.kind === 'authenticator';
+        if (codeRequired && !this.verificationPage) {
           this.openVerification();
           return;
         }
-        if (this.verificationPage && challenge.kind !== 'email') {
-          this.error.set('No email verification is pending. Return to sign in.');
+        if (this.verificationPage && !codeRequired) {
+          this.error.set('No sign-in verification is pending. Return to sign in.');
           return;
         }
-        this.maskedEmail.set(challenge.maskedEmail);
+        this.maskedEmail.set(challenge.kind === 'authenticator' ? '' : challenge.maskedEmail);
         this.googleLinkStep.set(challenge.kind === 'google-link');
-        this.emailStep.set(challenge.kind === 'email');
-        if (challenge.kind === 'email') { this.startResendCountdown(); this.focusCode(); }
+        this.googleConfirmStep.set(challenge.kind === 'google-confirm');
+        if (challenge.kind === 'email') this.startResendCountdown();
+        if (challenge.kind === 'email' || challenge.kind === 'authenticator') {
+          this.factor.set(challenge.kind);
+          this.focusCode();
+        }
       },
       error: (err: HttpErrorResponse) => {
         if (this.verificationPage || google === 'link' || google === 'verify' || err.status !== 404) {
@@ -121,7 +129,7 @@ export class AdminLoginComponent implements OnInit {
   }
 
   verifyCode(): void {
-    if (!this.emailStep() || this.loading()) return;
+    if (!this.codeStep() || this.loading()) return;
     if (this.codeForm.invalid) { this.codeForm.markAllAsTouched(); this.focusCode(); return; }
     this.loading.set(true);
     this.error.set(null);
@@ -156,7 +164,7 @@ export class AdminLoginComponent implements OnInit {
     ).subscribe({
       next: () => {
         this.resendCountdown?.unsubscribe(); this.resendSeconds.set(0);
-        this.emailStep.set(false); this.googleLinkStep.set(false);
+        this.factor.set(null); this.googleLinkStep.set(false); this.googleConfirmStep.set(false);
         this.codeForm.reset(); this.form.reset(); this.error.set(null); this.message.set('');
         void this.router.navigate(['/admin/login'], { queryParams: this.returnQuery(), replaceUrl: true });
       },
@@ -224,7 +232,7 @@ export class AdminLoginComponent implements OnInit {
 
     const { username, password } = this.form.getRawValue();
 
-    const request = this.googleLinkStep()
+    const request = this.googleLinkStep() || this.googleConfirmStep()
       ? this.auth.linkGoogleAccount(username.trim(), password)
       : this.auth.login(username.trim(), password);
     request
@@ -264,7 +272,7 @@ export class AdminLoginComponent implements OnInit {
       return 'Too many sign-in attempts. Please wait a moment and try again.';
     }
 
-    if ((error.status === 401 || error.status === 403) && !this.emailStep() && !this.googleLinkStep()) {
+    if ((error.status === 401 || error.status === 403) && !this.codeStep() && !this.googleLinkStep() && !this.googleConfirmStep()) {
       return 'The username or password is incorrect.';
     }
 

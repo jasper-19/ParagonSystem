@@ -2,6 +2,7 @@ import * as repository from "./article.repository";
 import * as settingsService from "../settings/settings.service";
 import * as EditorialBoardService from "../editorial-board/editorial-board.service";
 import { getArticleImagePreview } from './article-image-preview';
+import { rewriteManagedMediaLinks, rewriteManagedMediaUrl } from '../../storage/publication-media-path';
 import { externalPhotoCreditsSchema } from './article.schema';
 
 const ALLOWED_STATUSES = [
@@ -283,29 +284,11 @@ export async function getHomepageFeed(): Promise<HomepageFeed> {
 
     const categories: HomepageFeed['categories'] = [];
 
-    const categoryNames = await repository.findCategories();
-
-    // Build category sections in order.
-    // Earlier categories have priority when removing duplicates.
-    for (const category of categoryNames) {
-
-    const articles = excludeUsed(
-        await repository.findAllCards({
-        category,
-        status: "Published",
-        limit: HOMEPAGE_LIMITS.category,
-        }),
-        used
-    );
-
-    if (articles.length === 0) {
-        continue;
-    }
-
-    categories.push({
-        category,
-        articles,
-    });
+    const categoryCards = await repository.findHomepageCategoryCards(HOMEPAGE_LIMITS.category);
+    for (const card of excludeUsed(categoryCards, used)) {
+      const last = categories[categories.length - 1];
+      if (last && last.category === card.category) last.articles.push(card);
+      else categories.push({ category: card.category, articles: [card] });
     }
 
     const moreStories = excludeUsed(
@@ -438,19 +421,21 @@ export async function getArticles(filters: GetArticlesFilters = {}) {
     if (filters.status && filters.status.toLowerCase() !== 'published') {
       throw Object.assign(new Error('Public listings only support published articles'), { statusCode: 400 });
     }
-    return repository.findAllCards({ ...filters, status: 'Published' });
+    const articles = await repository.findAllCards({ ...filters, status: 'Published' });
+    return articles.map(article => ({ ...article, image: rewriteManagedMediaUrl(article.image ?? '') }));
 }
 
 export async function getPublicPreview(slug: string) {
   const article = await repository.findPublicPreview(slug);
   if (!article) return null;
   const image = await getArticleImagePreview(article.image);
-  return image ? { ...article, ...image } : article;
+  return image ? { ...article, ...image, image: rewriteManagedMediaUrl(image.image) }
+    : { ...article, image: rewriteManagedMediaUrl(article.image ?? '') };
 }
 
 export async function getEditorArticleBySlug(slug: string) {
   const article = await repository.findBySlugWithCredits(slug, true);
-  return article && { ...article, revision: repository.articleRevision(article) };
+  return article && { ...withDeliveredArticleMedia(article), revision: repository.articleRevision(article) };
 }
 
 //**Retrieve admin articles */
@@ -499,14 +484,14 @@ export async function getAdminArticleDetail(
 export async function getArticleBySlug(
   slug: string
 ) {
-  return repository.findBySlugWithCredits(
-    slug
-  );
+  const article = await repository.findBySlugWithCredits(slug);
+  return article && withDeliveredArticleMedia(article);
 }
 
 /**Retrieve Article by category (public category pages) */
-export async function getArticlesByCategory(category: string) {
-    return repository.findByCategory(category);
+export async function getArticlesByCategory(category: string, page: number, limit: number) {
+    const cards = await repository.findAllCards({ category, status: 'Published', page, limit });
+    return cards.map(toPublicArticleCard);
 }
 
 //**Retrieve Categories */
@@ -552,7 +537,8 @@ async function prepareArticlePayload(
 
 /** Create a new article. */
 export async function createArticle(
-  data: unknown
+  data: unknown,
+  audit?: repository.ArticleMutationAudit
 ) {
   const input = data as { status?: string; image?: string };
   const { publishingMedia } = await settingsService.getSettings();
@@ -579,7 +565,7 @@ export async function createArticle(
     );
 
   return repository.create(
-    repositoryPayload
+    repositoryPayload, audit
   );
 }
 
@@ -589,7 +575,8 @@ export async function createArticle(
  */
 export async function updateArticle(
   id: string,
-  data: unknown
+  data: unknown,
+  audit?: repository.ArticleMutationAudit
 ) {
   const existing =
     await repository.findByIdWithCredits(id);
@@ -675,7 +662,7 @@ export async function updateArticle(
     await repository.update(
       id,
       repositoryPayload,
-      revision
+      revision, audit
     );
 
   return {
@@ -689,7 +676,7 @@ export async function updateArticle(
  * Publish an article.
  * Automatically sets published_at timestamp in the repository.
  */
-export async function publishArticle(id: string) {
+export async function publishArticle(id: string, audit?: repository.ArticleMutationAudit) {
   const [existing, { publishingMedia }] = await Promise.all([
     repository.findByIdWithCredits(id),
     settingsService.getSettings(),
@@ -712,15 +699,15 @@ export async function publishArticle(id: string) {
       { statusCode: 422 }
     );
   }
-  return repository.publish(id, repository.articleRevision(existing));
+  return repository.publish(id, repository.articleRevision(existing), audit);
 }
 
 /**
  * Archive an article
  * Archived articles no longer appear publicly but remain in the database for record-keeping.
  */
-export async function archiveArticle(id: string) {
-    return repository.archive(id);
+export async function archiveArticle(id: string, audit?: repository.ArticleMutationAudit) {
+    return repository.archive(id, audit);
 }
 
 /** Update article status with validation. 
@@ -752,8 +739,8 @@ export async function incrementArticleViews(slug: string) {
 }
 
 /** Delete article permanently (admin action). */
-export async function deleteArticle(id: string) {
-    return repository.remove(id);
+export async function deleteArticle(id: string, audit?: Parameters<typeof repository.remove>[1]) {
+    return repository.remove(id, audit);
 }
 /** Convert an article to its public representation. */
 function toPublicArticleCard(article: any) {
@@ -766,7 +753,7 @@ function toPublicArticleCard(article: any) {
     ...publicArticle
   } = article;
 
-  return publicArticle;
+  return { ...publicArticle, image: rewriteManagedMediaUrl(publicArticle.image ?? '') };
 }
 
 /** Convert an article to its public representation. */
@@ -779,5 +766,11 @@ function toPublicArticle(article: any) {
     ...publicArticle
   } = article;
 
-  return publicArticle;
+  return withDeliveredArticleMedia(publicArticle);
+}
+
+function withDeliveredArticleMedia<T extends { image?: string | null; content?: string }>(article: T) {
+  return { ...article, image: rewriteManagedMediaUrl(article.image ?? ''),
+    ...(article.content !== undefined ? { content: rewriteManagedMediaLinks(article.content) } : {}),
+  };
 }

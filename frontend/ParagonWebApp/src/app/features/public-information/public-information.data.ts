@@ -95,7 +95,6 @@ export const INFORMATION_PAGES: Readonly<Record<InformationPageKey, InformationP
   'privacy-policy': {
     title: 'Privacy Policy',
     introduction: 'An overview of the information involved in reading, contacting, and applying to the publication.',
-    draft: true,
     sections: [
       {
         id: 'reading', title: 'Reading the publication',
@@ -116,10 +115,6 @@ export const INFORMATION_PAGES: Readonly<Record<InformationPageKey, InformationP
       {
         id: 'privacy-questions', title: 'Questions about your information',
         paragraphs: ['Use Contact Us to ask the publication about information you have shared. Describe the relevant interaction without including passwords, account credentials, or unnecessary sensitive details.'],
-      },
-      {
-        id: 'privacy-review', title: 'Details awaiting confirmation',
-        paragraphs: ['This draft is not a complete, adopted privacy notice. The publication must confirm its responsible contact, purposes of processing, service providers, retention periods, applicable rights, and request procedures before approval.'],
       },
     ],
   },

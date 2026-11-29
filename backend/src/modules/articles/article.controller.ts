@@ -1,6 +1,6 @@
 import { Request, Response, } from "express";
 import * as service from "./article.service"
-import { auditLog } from "../activity-logs/activity-log.audit";
+import { transactionAuditLog } from "../activity-logs/activity-log.audit";
 import { asyncHandler } from "../../utils/asyncHandler";
 import { sanitizeValue } from "../../middlewares/sanitize";
 import { emitArticlesUpdated, emitMediaUpdated } from "../../realtime/socket.events";
@@ -332,7 +332,15 @@ export const getArticlesByCategory = asyncHandler(
 
         const category =  sanitizeValue(req.params["category"]) as string;
 
-        const articles = await service.getArticlesByCategory(category);
+        const page = req.query.page === undefined ? 1 : Number(req.query.page);
+        const limit = req.query.limit === undefined ? 20 : Number(req.query.limit);
+        if (!category || Array.isArray(req.query.page) || Array.isArray(req.query.limit) ||
+          !Number.isInteger(page) || page < 1 || page > 1_000 ||
+          !Number.isInteger(limit) || limit < 1 || limit > 50) {
+          res.status(400).json({ error: "Use page 1–1000 and limit 1–50" });
+          return;
+        }
+        const articles = await service.getArticlesByCategory(category, page, limit);
 
         setPublicCache(res);
         res.json(articles);
@@ -357,18 +365,16 @@ export const getTags = asyncHandler(
 export const createArticle = asyncHandler(
     async (req: Request, res: Response) => {
 
-        const article = await service.createArticle(req.body);
-
-        await auditLog(
+        const article = await service.createArticle(req.body, saved => transactionAuditLog(
             req,
             "CREATE",
             "ARTICLES",
-            `Created article: ${(article as any).title ?? "Untitled"}`,
+            `Created article: ${saved.title}`,
             {
-                resourceId: String((article as any).id ?? ""),
-                details: { title: article.title, slug: article.slug, status: article.status },
+                resourceId: saved.id,
+                details: { title: saved.title, slug: saved.slug, status: saved.status },
             }
-        );
+        ));
         emitArticlesUpdated();
         emitMediaUpdated();
 
@@ -390,23 +396,22 @@ export const updateArticle = asyncHandler(
       currentSlug,
     } = await service.updateArticle(
       id,
-      req.body
-    );
-
-    await auditLog(
+      req.body,
+      saved => transactionAuditLog(
       req,
       "UPDATE",
       "ARTICLES",
-      `Updated article: ${article.title}`,
+      `Updated article: ${saved.title}`,
       {
         resourceId: id,
         details: {
-          title: article.title,
-          slug: article.slug,
-          status: article.status,
+          title: saved.title,
+          slug: saved.slug,
+          status: saved.status,
           fields: Object.keys(req.body),
         },
       }
+      )
     );
 
     emitArticlesUpdated({
@@ -427,18 +432,16 @@ export const publishArticle = asyncHandler(
 
         const id = sanitizeValue(req.params["id"]) as string;
 
-        const article = await service.publishArticle(id);
-
-        await auditLog(
+        const article = await service.publishArticle(id, saved => transactionAuditLog(
             req,
             "PUBLISH",
             "ARTICLES",
-            `Published article: ${(article as any).title ?? id}`,
+            `Published article: ${saved.title}`,
             {
                 resourceId: id,
-                details: { title: (article as any).title, slug: (article as any).slug },
+                details: { title: saved.title, slug: saved.slug },
             }
-        );
+        ));
         emitArticlesUpdated();
         emitMediaUpdated();
 
@@ -452,17 +455,16 @@ export const archiveArticle = asyncHandler(
 
         const id = sanitizeValue(req.params["id"]) as string;
 
-        const article = await service.archiveArticle(id);
-        await auditLog(
+        const article = await service.archiveArticle(id, saved => transactionAuditLog(
             req,
             "ARCHIVE",
             "ARTICLES",
-            `Archived article: ${(article as any).title ?? id}`,
+            `Archived article: ${saved.title}`,
             {
                 resourceId: id,
-                details: { title: (article as any).title, slug: (article as any).slug },
+                details: { title: saved.title, slug: saved.slug },
             }
-        );
+        ));
         emitArticlesUpdated();
         emitMediaUpdated();
         res.json(article);
@@ -487,14 +489,8 @@ export const deleteArticle = asyncHandler(
 
         const id = sanitizeValue(req.params["id"]) as string;
 
-        await service.deleteArticle(id);
-        await auditLog(
-            req,
-            "DELETE",
-            "ARTICLES",
-            `Deleted article: ${id}`,
-            { resourceId: id }
-        );
+        await service.deleteArticle(id, transactionAuditLog(req, 'DELETE', 'ARTICLES',
+          'Deleted article', { resourceId: id }));
         emitArticlesUpdated();
         emitMediaUpdated();
         res.status(204).send();

@@ -5,6 +5,9 @@ import * as activityLogService from "./activity-log.service";
 import * as notificationService from "../notifications/notification.service";
 import { getSettings } from "../settings/settings.service";
 import { describeAuditNotification, notificationEnabled } from "./activity-notification.policy";
+import { create as insertActivityLog } from './activity-log.repository';
+import type { CreateActivityLogInput } from './activity-log.types';
+import type { PoolClient } from 'pg';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const sensitiveKey = /password|secret|token|cookie|authorization|email|full.?name|notes|phone|address|content|buffer|base64/i;
@@ -38,15 +41,16 @@ export function sanitizeAuditDetails(value: unknown, depth = 0, budget = { remai
   return null;
 }
 
-/** Await before success responses. Failure must not misrepresent a committed mutation as failed. */
-export function auditLog(
+type AuditOptions = { resourceId?: string; details?: Record<string, unknown>; userId?: string;
+  outcome?: "success" | "failure" };
+
+function auditInput(
   req: Request,
   action: string,
   resourceType: string,
   description: string,
-  options: { resourceId?: string; details?: Record<string, unknown>; userId?: string;
-    outcome?: "success" | "failure" } = {}
-): Promise<void> {
+  options: AuditOptions
+): CreateActivityLogInput {
   const candidate = req.user?.sub ?? options.userId;
   const subject = candidate && (candidate === "env-admin" || uuid.test(candidate)) ? candidate : undefined;
   const actorUserId = subject && uuid.test(subject) ? subject : undefined;
@@ -59,9 +63,7 @@ export function auditLog(
   }
   const requestId = auditRequestId(req);
 
-  const write = (async () => {
-    try {
-      await activityLogService.createActivityLog({
+  return {
         ...(actorUserId ? { userId: actorUserId } : {}),
         action: cleanText(action, 100),
         resourceType: cleanText(resourceType, 50),
@@ -76,23 +78,50 @@ export function auditLog(
         },
         ...(requestIp ? { ipAddress: requestIp } : {}),
         ...(userAgent ? { userAgent: cleanText(userAgent, 1024) } : {}),
-      });
+  };
+}
+
+export function transactionAuditLog(
+  req: Request, action: string, resourceType: string, description: string, options: AuditOptions = {}
+) {
+  const input = auditInput(req, action, resourceType, description, options);
+  return async (client: Pick<PoolClient, 'query'>) => {
+    const entry = await insertActivityLog(input, client);
+    return () => {
+      activityLogService.emitCommittedActivityLog(entry);
+      return notifyAudit(req, action, resourceType, options);
+    };
+  };
+}
+
+/** Await before success responses. Failure must not misrepresent a committed mutation as failed. */
+export function auditLog(
+  req: Request, action: string, resourceType: string, description: string, options: AuditOptions = {}
+): Promise<void> {
+  const input = auditInput(req, action, resourceType, description, options);
+  const write = (async () => {
+    try {
+      await activityLogService.createActivityLog(input);
     } catch (error) {
       // DB errors can contain SQL, credentials or PII. Emit only a bounded error code.
       const code = (error as { code?: unknown } | null)?.code;
       console.error("[AUDIT_WRITE_FAILED]", JSON.stringify({
-        action: cleanText(action, 100), module: cleanText(resourceType, 50), requestId,
+        action: cleanText(action, 100), module: cleanText(resourceType, 50), requestId: auditRequestId(req),
         code: typeof code === "string" && /^[A-Z0-9_]{1,40}$/.test(code) ? code : "UNKNOWN",
       }));
     }
   })();
+  return trackAudit(Promise.all([write, notifyAudit(req, action, resourceType, options)]).then(() => {}));
+}
+
+function notifyAudit(req: Request, action: string, resourceType: string, options: AuditOptions): Promise<void> {
   const notice = describeAuditNotification(action, resourceType, options.outcome ?? "success");
   const key = JSON.stringify([action, resourceType, options.resourceId ?? null]);
   let seen = notifiedActions.get(req);
   if (!seen) { seen = new Set(); notifiedActions.set(req, seen); }
   const shouldNotify = notice !== null && !seen.has(key);
   if (shouldNotify) seen.add(key); // Deduplicate concurrent hooks before their first await.
-  const notify = (async () => {
+  return trackAudit((async () => {
     if (!shouldNotify || !notice) return;
     try {
       if (notificationEnabled(notice, (await getSettings()).notifications)) {
@@ -101,13 +130,14 @@ export function auditLog(
     } catch (error) {
       const code = (error as { code?: unknown } | null)?.code;
       console.error("[NOTIFICATION_WRITE_FAILED]", JSON.stringify({
-        action: cleanText(action, 100), module: cleanText(resourceType, 50), requestId,
+        action: cleanText(action, 100), module: cleanText(resourceType, 50), requestId: auditRequestId(req),
         code: typeof code === "string" && /^[A-Z0-9_]{1,40}$/.test(code) ? code : "UNKNOWN",
       }));
     }
-  })();
-  // The two independent side effects run together; either failure must preserve a committed save.
-  const completed = Promise.all([write, notify]).then(() => {});
+  })());
+}
+
+function trackAudit(completed: Promise<void>): Promise<void> {
   pending.add(completed);
   void completed.then(() => pending.delete(completed), () => pending.delete(completed));
   return completed;

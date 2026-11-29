@@ -1,4 +1,5 @@
 import db from "../../config/db";
+import type { PoolClient } from "pg";
 import { ActivityLog, ActivityLogFilters, CreateActivityLogInput, PaginatedActivityLogs } from "./activity-log.types";
 
 function toIsoString(value: unknown): string {
@@ -247,8 +248,8 @@ export async function findAll(
   };
 }
 
-export async function create(input: CreateActivityLogInput): Promise<ActivityLog> {
-  const result = await db.query(
+export async function create(input: CreateActivityLogInput, connection: Pick<PoolClient, "query"> = db): Promise<ActivityLog> {
+  const result = await connection.query(
     `INSERT INTO activity_logs (user_id, action, resource_type, resource_id, details, ip_address, user_agent)
      VALUES ($1, $2, $3, $4, $5, $6, $7)
      RETURNING id, user_id, action, resource_type, resource_id, details, ip_address::text AS ip_address, user_agent, created_at`,

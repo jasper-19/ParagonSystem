@@ -1,4 +1,5 @@
 import db from "../../config/db";
+import type { transactionAuditLog } from '../activity-logs/activity-log.audit';
 import {
   deriveNextBoardStaffLifecycle,
   shouldApplyStaffTransition,
@@ -60,7 +61,11 @@ function mapApplication(row: any) {
     subRole:
       row.sub_role ?? undefined,
     motivation: row.motivation,
+    portfolioUrl: row.portfolio_url ?? undefined,
+    additionalNotes: row.additional_notes ?? undefined,
     status: row.status,
+    interviewDate: row.interview_date ?? undefined,
+    interviewNotes: row.interview_notes ?? undefined,
     interviewed:
       row.interviewed ?? false,
     assigned:
@@ -87,6 +92,7 @@ function mapStaffMember(row: any) {
       row.year_level ?? undefined,
     isBoardEligible:
       (row.is_board_eligible ?? true) as boolean,
+    graduatedAt: row.graduated_at ?? undefined,
     collegeId: row.college_id,
     programId: row.program_id,
     positionId: row.position_id,
@@ -748,8 +754,12 @@ export type AssignApplicationTransactionInput = {
   singlePersonRole: boolean;
 };
 
+export type AssignmentAudit = (record: { boardId: string; applicationId: string; staffId: string;
+  memberId: string; section: string; role: string }) => ReturnType<typeof transactionAuditLog>;
+
 export async function assignApplicationToBoard(
-  input: AssignApplicationTransactionInput
+  input: AssignApplicationTransactionInput,
+  audit?: AssignmentAudit
 ) {
   const {
     boardId,
@@ -1046,9 +1056,7 @@ export async function assignApplicationToBoard(
         ]
       );
 
-    await client.query("COMMIT");
-
-    return {
+    const result = {
       board: mapBoard(boardRow),
 
       application:
@@ -1067,6 +1075,11 @@ export async function assignApplicationToBoard(
           boardMemberResult.rows[0]
         ),
     };
+    const afterCommit = await audit?.({ boardId, applicationId, staffId: result.staff.id,
+      memberId: result.boardMember.id, section, role })(client);
+    await client.query("COMMIT");
+    void afterCommit?.();
+    return result;
   } catch (error) {
     await client.query("ROLLBACK");
     mapAssignmentConstraintError(error);

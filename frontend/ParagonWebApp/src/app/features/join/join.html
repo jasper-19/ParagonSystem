@@ -5,9 +5,24 @@
     <app-join-hero [applicationsOpen]="applicationsOpen()" />
     <app-join-why />
     <app-join-positions [positions]="openPositions()" [applicationsOpen]="applicationsOpen()" />
+    @if (!settingsError() && !privacyNoticePending() && applicationSettings()?.applicantPrivacyNotice) {
+      <section id="applicant-privacy" class="join-section" aria-labelledby="applicant-privacy-heading">
+        <div class="join-shell"><h2 id="applicant-privacy-heading">Applicant privacy notice</h2>
+          <p class="whitespace-pre-line">{{ applicationSettings()?.applicantPrivacyNotice }}</p>
+          <a routerLink="/contact-us" class="join-text-link">Contact Us</a>
+        </div>
+      </section>
+    }
     @if (settingsError()) {
       <section id="application" class="join-section join-status" aria-labelledby="recruitment-status-heading">
         <div class="join-shell join-status-layout"><h2 id="recruitment-status-heading">Recruitment status is unavailable</h2><div><p>We couldn’t load the application settings. Please try again.</p><button type="button" class="join-button" (click)="loadRecruitmentSettings()">Try again</button></div></div>
+      </section>
+    } @else if (privacyNoticePending()) {
+      <section id="application" class="join-section join-status" aria-labelledby="recruitment-status-heading">
+        <div class="join-shell join-status-layout">
+          <h2 id="recruitment-status-heading">Applications are currently unavailable</h2>
+          <div><p>The applicant privacy notice is currently unavailable.</p><a routerLink="/privacy-policy" class="join-text-link">View the privacy policy</a></div>
+        </div>
       </section>
     } @else if (applicationsOpen()) {
       <app-join-application-form [positions]="openPositions()" [preselectedPosition]="selectedPositionId()" />

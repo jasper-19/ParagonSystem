@@ -66,7 +66,11 @@ export function emitArticlesUpdated(
   );
 
   // Draft IDs and slugs must never leave the admin boundary.
-  getIO().emit(SocketEvents.ARTICLES_UPDATED);
+  try {
+    getIO().emit(SocketEvents.ARTICLES_UPDATED);
+  } catch {
+    console.warn('[ARTICLE_INVALIDATION_UNAVAILABLE]');
+  }
 }
 
 export function emitApplicationsUpdated() {
@@ -82,19 +86,20 @@ export function emitMediaUpdated() {
 }
 
 export function emitApplicationSettingsUpdated(): void {
-  console.log('Broadcasting applications:settings-updated');
-
-  getIO().emit(
-    SocketEvents.APPLICATION_SETTINGS_UPDATED
-  );
+  try {
+    getIO().emit(SocketEvents.APPLICATION_SETTINGS_UPDATED);
+  } catch {
+    console.warn('[APPLICATION_SETTINGS_INVALIDATION_UNAVAILABLE]');
+  }
 }
 
 export function emitEditorialBoardUpdated(): void {
-  console.log('Broadcasting editorial-board:updated');
-
-  getIO().emit(
-    SocketEvents.EDITORIAL_BOARD_UPDATED
-  );
+  try {
+    getIO().emit(SocketEvents.EDITORIAL_BOARD_UPDATED);
+  } catch {
+    // The database write has already committed. Clients can refresh after reconnecting.
+    console.warn('[EDITORIAL_BOARD_INVALIDATION_UNAVAILABLE]');
+  }
 }
 
 export function emitGlobalSettingsUpdated(

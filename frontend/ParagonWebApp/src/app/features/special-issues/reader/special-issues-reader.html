@@ -25,15 +25,22 @@
       @if (errorMessage) {
         <app-error-page style="overflow: auto; width: 100%" [embedded]="true" [status]="errorStatus" (retry)="reloadPublication()" />
       }
-      <div #readerContainer [style.display]="errorMessage ? 'none' : null" class="reader__stage" [class.reader__stage--zoomed]="zoom > 1" role="region" aria-label="Publication pages" [attr.aria-busy]="isLoading">
+      @if (pdfDoc && !isLoading && !errorMessage) {
+        <div class="reader__view-control">
+          <button type="button" class="reader__page-button" (click)="toggleTextView()"
+            [attr.aria-pressed]="textView">Text view</button>
+        </div>
+      }
+      <div #readerContainer [style.display]="errorMessage || textView ? 'none' : null" class="reader__stage" [class.reader__stage--zoomed]="zoom > 1" role="region" aria-label="Publication pages" [attr.aria-busy]="isLoading">
         <div class="reader__book-wrap"><div #flipbookContainer class="reader__book"></div></div>
         @if (isLoading) {
           <div class="reader__state">
             <app-page-loader variant="public" mode="inline" [inverse]="true" label="Loading publication..." skeleton="reader" />
           </div>
-        } @else if (!flipbookAvailable) {
+        } @else if (visualRenderError || !flipbookAvailable) {
           <div class="reader__state" role="alert">
-            <h2>Publication viewer unavailable</h2><p>Please reload or try again later.</p>
+            <h2>Publication viewer unavailable</h2>
+            <p>{{ visualRenderError || 'The visual reader could not be started.' }} Try Text view or open the PDF.</p>
             @if (issue?.pdfUrl) {
               <a [href]="issue?.pdfUrl" target="_blank" rel="noopener noreferrer">Open PDF <span class="reader__sr-only">(opens in a new tab)</span></a>
             }
@@ -43,24 +50,26 @@
       <div [style.display]="errorMessage ? 'none' : null" class="reader__toolbar" role="group" aria-label="Reader controls">
         <div class="reader__navigation">
           <button type="button" class="reader__page-button" (click)="prevPage()"
-            [disabled]="isLoading || !!errorMessage || !flipbookAvailable || !canGoPrev" aria-label="Previous page">
+            [disabled]="navigationUnavailable || !canGoPrev" aria-label="Previous page">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg><span>Previous</span>
           </button>
           <span class="reader__page-status" role="status" aria-live="polite" aria-atomic="true"><span class="reader__sr-only">Page </span>{{ pageLabel }}</span>
           <button type="button" class="reader__page-button" (click)="nextPage()"
-            [disabled]="isLoading || !!errorMessage || !flipbookAvailable || !canGoNext" aria-label="Next page">
+            [disabled]="navigationUnavailable || !canGoNext" aria-label="Next page">
             <span>Next</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m10 5 7 7-7 7"/></svg>
           </button>
         </div>
-        <div class="reader__zoom" role="group" aria-label="Zoom controls">
-          <button type="button" class="reader__page-button" (click)="setZoom(zoom - 0.25)" [disabled]="isLoading || !!errorMessage || !pdfDoc || zoom <= 1" aria-label="Zoom out">-</button>
-          <button type="button" class="reader__page-button" (click)="setZoom(1)" [disabled]="isLoading || !!errorMessage || !pdfDoc" aria-label="Reset zoom">{{ zoom * 100 | number:'1.0-0' }}%</button>
-          <button type="button" class="reader__page-button" (click)="setZoom(zoom + 0.25)" [disabled]="isLoading || !!errorMessage || !pdfDoc || zoom >= 3" aria-label="Zoom in">+</button>
-        </div>
+        @if (!textView) {
+          <div class="reader__zoom" role="group" aria-label="Zoom controls">
+            <button type="button" class="reader__page-button" (click)="setZoom(zoom - 0.25)" [disabled]="isLoading || !!errorMessage || !pdfDoc || zoom <= 1" aria-label="Zoom out">-</button>
+            <button type="button" class="reader__page-button" (click)="setZoom(1)" [disabled]="isLoading || !!errorMessage || !pdfDoc" aria-label="Reset zoom">{{ zoom * 100 | number:'1.0-0' }}%</button>
+            <button type="button" class="reader__page-button" (click)="setZoom(zoom + 0.25)" [disabled]="isLoading || !!errorMessage || !pdfDoc || zoom >= 3" aria-label="Zoom in">+</button>
+          </div>
+        }
         <label class="reader__jump"><span>Go to page</span>
-          <input #pageInput type="number" min="1" [max]="totalPages" step="1" [value]="currentPage"
-            (change)="jumpToPage($any($event.target).value); pageInput.value = '' + currentPage"
-            [disabled]="isLoading || !!errorMessage || !flipbookAvailable || !totalPages" aria-label="Go to page" />
+          <input #pageInput type="number" min="1" [max]="totalPages" step="1" [value]="activePage"
+            (change)="jumpToPage($any($event.target).value); pageInput.value = '' + activePage"
+            [disabled]="navigationUnavailable || !totalPages" aria-label="Go to page" />
         </label>
         <button type="button" class="reader__fullscreen" (click)="toggleFullscreen()"
           [attr.aria-label]="isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'" [attr.aria-pressed]="isFullscreen">
@@ -70,7 +79,31 @@
           </svg><span>{{ isFullscreen ? 'Exit fullscreen' : 'Fullscreen' }}</span>
         </button>
       </div>
+      @if (textView) {
+        <section class="reader__text" tabindex="0" aria-labelledby="publication-page-text">
+          <h2 id="publication-page-text">Page {{ textPage }} text</h2>
+          <p class="reader__text-note">Text is extracted from the PDF. Reading order may vary, and images and scanned pages may need an accessible copy.</p>
+          @if (textLoading) {
+            <p role="status">Loading page text…</p>
+          } @else if (textError) {
+            <p role="alert">Page text could not be loaded.</p>
+            <button type="button" class="reader__page-button" (click)="loadPageText()">Try again</button>
+          } @else if (pageText) {
+            <p class="reader__page-text" dir="auto" [attr.lang]="pageTextLanguage">{{ pageText }}</p>
+          } @else {
+            <p role="status">No extractable text on this page. Try another page, view the original PDF, or contact the publication for an accessible copy.</p>
+            <div class="reader__text-links">
+              @if (issue?.pdfUrl) {
+                <a [href]="issue?.pdfUrl" target="_blank" rel="noopener noreferrer">Open PDF <span class="reader__sr-only">(opens in a new tab)</span></a>
+              }
+              <a routerLink="/contact-us">Contact the publication</a>
+            </div>
+          }
+        </section>
+      }
     </div>
-    <p class="reader__help">Turn pages with the controls, swipe, or use the left and right arrow keys. When zoomed in, scroll to explore the page and use the controls to turn pages.</p>
+    @if (!textView) {
+      <p class="reader__help">Turn pages with the controls, swipe, or use the left and right arrow keys. When zoomed in, scroll to explore the page and use the controls to turn pages.</p>
+    }
   </div>
 </main>

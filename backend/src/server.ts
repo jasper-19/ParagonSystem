@@ -15,6 +15,7 @@ import { drainAuditLogs } from "./modules/activity-logs/activity-log.audit";
 import { closeNotificationStreams } from "./modules/notifications/notification.service";
 import { SupabasePrivatePdfStorage } from './storage/private-pdf-storage';
 import { assertPrivatePdfAccessPolicy } from './storage/private-pdf-policy';
+import { assertPublicationMediaStorage } from './storage/publication-media-storage';
 import { assertAuthVersionSchema } from './security/auth-version';
 import { assertGoogleEmailSchema } from './security/google-email-schema';
 
@@ -51,6 +52,7 @@ async function startServer() {
     if (process.env.NODE_ENV === 'production') {
       await new SupabasePrivatePdfStorage().assertPrivate();
       await assertPrivatePdfAccessPolicy(pool);
+      await assertPublicationMediaStorage(pool);
     }
     await initializeDatabase();
     await assertAuthVersionSchema(pool);

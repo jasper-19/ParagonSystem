@@ -95,6 +95,7 @@ export class ApplicationReviewModal implements OnChanges, OnDestroy, AfterViewIn
   // ==========================
 
   interviewDate: string = '';
+  readonly interviewTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   notesText: string = '';
 
   private previousBodyOverflow: string | null = null;
@@ -413,16 +414,15 @@ export class ApplicationReviewModal implements OnChanges, OnDestroy, AfterViewIn
       return;
     }
 
-  this.schedule.emit({
-    app,
-    date: this.interviewDate,
-  });
-}
+    const interviewInstant = new Date(this.interviewDate);
+    if (!Number.isFinite(interviewInstant.getTime())) return;
+
+    this.schedule.emit({ app, date: interviewInstant.toISOString() });
+  }
 
   onInterviewDateInput(event: Event) {
     const input = event.target as HTMLInputElement;
     this.interviewDate = input.value;
-    console.log('Interview date input changed:', this.interviewDate);
   }
 
   markInterviewedAndClose(

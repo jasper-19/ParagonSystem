@@ -14,6 +14,7 @@ import { pdfConfig } from "./config/pdf";
 import { pdfProcessor } from "./modules/special-issues/pdf-processing/ghostscript-pdf.processor";
 import { cachedProbe } from "./utils/cached-probe";
 import { auditRequestFailures } from "./modules/activity-logs/activity-log.middleware";
+import { mediaDeliveryMode } from './storage/publication-media-path';
 
 const app = express();
 const isProduction = process.env.NODE_ENV === "production";
@@ -76,6 +77,28 @@ app.use(
 
 app.use("/api", auditRequestFailures);
 
+function isBodylessRead(req: express.Request): boolean {
+  return ['GET', 'HEAD'].includes(req.method) && !req.get('transfer-encoding') &&
+    Number(req.get('content-length') ?? 0) === 0;
+}
+
+function isProtectedMediaRead(req: express.Request): boolean {
+  return isBodylessRead(req) &&
+    /^\/media\/(?:[a-f0-9-]{36}\/file|objects\/(?:media|articles|special-issues)\/[^/].*)$/.test(req.path) &&
+    mediaDeliveryMode() !== 'legacy';
+}
+
+// Pages and image variants share the backend after media cutover. Keep their
+// request budget separate from sign-in, recruitment and other API requests.
+app.use('/api', rateLimit({
+  windowMs: 60_000,
+  max: 600,
+  skip: req => !isProtectedMediaRead(req),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many media requests. Please try again later.' },
+}));
+
 // Apply the per-IP limit before buffering or parsing request bodies.
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -83,9 +106,8 @@ const apiLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   // Bodyless byte-range reads use the PDF endpoint's own admission limits.
-  skip: req => ['GET', 'HEAD'].includes(req.method) &&
-    !req.get("transfer-encoding") && Number(req.get("content-length") ?? 0) === 0 &&
-    /^\/special-issues\/pdf\/[a-f0-9-]{36}$/.test(req.path),
+  skip: req => isProtectedMediaRead(req) || (isBodylessRead(req) &&
+    /^\/special-issues\/pdf\/[a-f0-9-]{36}$/.test(req.path)),
   message: { error: "Too many requests, please try again later." },
 });
 app.use("/api", apiLimiter);

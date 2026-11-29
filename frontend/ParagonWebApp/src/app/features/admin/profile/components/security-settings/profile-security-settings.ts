@@ -48,6 +48,7 @@ export class ProfileSecuritySettings implements OnInit, OnDestroy {
 
   twoFAEnabled = false;
   twoFaLoading = true;
+  twoFaRequired = false;
   twoFaUpdating = false;
   twoFaMessage = '';
   twoFaMessageKind: 'success' | 'error' | '' = '';
@@ -137,6 +138,7 @@ export class ProfileSecuritySettings implements OnInit, OnDestroy {
       )
       .subscribe({
         next: response => {
+          this.twoFaRequired = response.user?.twoFaRequired === true;
           this.twoFAEnabled =
             Boolean(
               response.user
@@ -268,6 +270,7 @@ export class ProfileSecuritySettings implements OnInit, OnDestroy {
   }
 
   setTwoFA(enabled: boolean): void {
+    if (this.twoFaRequired) return;
     const previous = this.twoFAEnabled;
     this.twoFAEnabled = enabled;
     this.twoFaUpdating = true;

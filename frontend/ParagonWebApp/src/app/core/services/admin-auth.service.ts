@@ -42,6 +42,7 @@ export interface AdminMeResponse {
     username?: string;
     role?: string;
     twoFaEnabled?: boolean;
+    twoFaRequired?: boolean;
     [key: string]: unknown;
   } | null;
 
@@ -49,7 +50,9 @@ export interface AdminMeResponse {
 }
 
 export type LoginResult = { ok: true } | { twoFactorRequired: true; maskedEmail: string };
-export interface LoginChallenge { kind: 'email' | 'google-link'; maskedEmail: string }
+export type LoginChallenge =
+  | { kind: 'email' | 'google-link' | 'google-confirm'; maskedEmail: string }
+  | { kind: 'authenticator' };
 
 @Injectable({ providedIn: "root" })
 export class AdminAuthService {

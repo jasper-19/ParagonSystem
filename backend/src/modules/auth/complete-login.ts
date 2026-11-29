@@ -5,7 +5,7 @@ import * as userService from "../users/user.service";
 import { setLastLogin } from '../users/user.repository';
 import * as sessionRepository from "./session.repository";
 import { auditLog } from "../activity-logs/activity-log.audit";
-import { setAuthCookie, signAuthToken } from "../../security/auth-token";
+import { setAuthCookie, signAuthToken, VerifiedFactor } from "../../security/auth-token";
 type ParsedSessionMetadata = {
   browserName?: string; browserVersion?: string; osName?: string; osVersion?: string; deviceType: string;
 };
@@ -79,7 +79,13 @@ function parseSessionMetadata(
   };
 }
 
-export async function completeDbLogin(req: Request, res: Response, dbUser: User, redirectTo?: string): Promise<void> {
+export async function completeDbLogin(
+  req: Request, res: Response, dbUser: User,
+  options: { redirectTo?: string; mfa?: VerifiedFactor; authenticator?: string } = {}
+): Promise<void> {
+  if (dbUser.role === 'admin' && !options.mfa) {
+    throw Object.assign(new Error("Administrator verification required."), { statusCode: 403 });
+  }
   const current = await userService.getUserById(dbUser.id);
   if (!current?.isActive || current.passwordHash !== dbUser.passwordHash || current.authVersion !== dbUser.authVersion ||
       current.role !== dbUser.role || current.staffId !== dbUser.staffId || Boolean(current.twoFaEnabled) !== Boolean(dbUser.twoFaEnabled)) {
@@ -161,6 +167,8 @@ export async function completeDbLogin(req: Request, res: Response, dbUser: User,
       sid: session.id,
       passwordHash: dbUser.passwordHash,
       authVersion: dbUser.authVersion,
+      ...(options.mfa ? { mfa: options.mfa } : {}),
+      ...(options.authenticator ? { authenticator: options.authenticator } : {}),
       ...(dbUser.staffId ? { staffId: dbUser.staffId } : {}),
     });
     setAuthCookie(res, token);
@@ -169,7 +177,7 @@ export async function completeDbLogin(req: Request, res: Response, dbUser: User,
       userId: dbUser.id,
       details: { role: dbUser.role, sessionId: session.id },
     });
-    if (redirectTo) res.redirect(303, redirectTo);
+    if (options.redirectTo) res.redirect(303, options.redirectTo);
     else res.json({ ok: true });
     return;
 }

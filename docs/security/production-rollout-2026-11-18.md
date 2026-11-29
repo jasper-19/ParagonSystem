@@ -64,3 +64,55 @@ Keep the private bucket, restrictive policy and authentication trigger. The publ
 Prefer a reviewed forward fix. Rolling back to old authentication code removes version enforcement; older database-user tokens must remain invalid under the deployed code. The private-reference migration also requires a private-capable backend. See the [PDF runbook](private-pdf-rollout-2026-11-18.md) and [authentication runbook](authentication-version-rollout-2026-11-18.md).
 
 This report is saved locally as the rollout handoff; the deployed source commit above contains the reviewed implementation and pre-release runbooks. No extra deployment is required for this report.
+
+## Runtime database role verification
+
+Before promoting a release, connect with the proposed API runtime credentials and run
+`npm run verify:runtime-database-role` from `backend`. The check reads catalog metadata
+and returns failure for elevated role membership, ownership or schema creation, missing
+public RLS, and effective browser grants on application tables, columns, or the internal schema.
+Run migrations using a separate owning credential. Grant the runtime identity only the
+required table, sequence, function, and schema permissions. Use RLS policies scoped to
+that identity for protected tables. Verify the API's read and write paths against the
+restricted role in staging before switching the runtime connection.
+
+## Candidate staging gates
+
+1. Confirm the staging API uses the staging database and storage project before
+   running migrations or writing fixtures. Keep the previous deploy artifact and
+   record the current database schema and storage settings.
+2. Apply the tracked migration with the staging migration role. Run
+   `npm run verify:release-candidate` with the intended API runtime configuration.
+   The command emits only named check outcomes. It does not verify provider sign-in.
+3. Exercise staff password and Gmail sign-in, developer Google and authenticator
+   sign-in, session revocation, and recovery through separate authorized accounts.
+   Use the real staging browser origins and verify restrictive cookie settings.
+4. Verify published article and issue URLs and authenticated previews. Archive a
+   synthetic publication and check that an anonymous request can no longer read
+   its otherwise unreferenced media. Check direct storage denial separately.
+5. Restore a representative database backup and required objects to an isolated
+   environment. Measure elapsed restore time and data loss against the agreed
+   objectives. Verify health, readiness, publication reads, and restricted writes.
+6. Verify a supported rollback artifact against the migrated schema and target
+   storage configuration. After storage is private, use a previously verified
+   proxy-capable artifact or a forward fix. Retain the private storage and access
+   controls during recovery.
+
+### Publication media cutover
+
+1. Inventory the staging bucket and representative stored links before switching
+   visibility. Include article covers and attachment links, issue covers and PDFs,
+   the public logo, and image variants. Preserve a recoverable object inventory.
+2. Run the proxy-capable candidate with `MEDIA_DELIVERY_MODE=transition`. Exercise
+   published pages, authenticated draft previews, and archive and republish flows.
+   Existing public object URLs still work during this phase. Treat the phase as
+   incomplete until direct storage denial has been verified.
+3. Apply a separately approved storage policy and make the configured media bucket
+   private. The `storage.objects` policy must be restrictive for `anon` and
+   `authenticated`, on all operations, with `USING` and `WITH CHECK` conditions
+   that exclude the configured media bucket. Keep the separate PDF policy in place.
+4. Switch to `MEDIA_DELIVERY_MODE=private`, run the candidate verifier, and check
+   direct storage denial for previously cached object and transformation URLs.
+   Compare against a fresh client and cache-busted requests. Repeat the live public
+   and administrator journeys against the proxy and verify range reads for media
+   players. Direct URL denial and any cache expiry are hosted release gates.

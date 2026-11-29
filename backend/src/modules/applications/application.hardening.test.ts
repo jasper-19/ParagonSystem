@@ -15,7 +15,8 @@ test('invalid pagination is rejected before a database query', async () => {
   }
   for (const page of ['abc', '', ['1', '2']]) assert.equal(applicationListQuerySchema.safeParse({ page }).success, false);
   assert.equal(scheduleInterviewSchema.safeParse({ interviewDate: 'tomorrow' }).success, false);
-  assert.equal(scheduleInterviewSchema.safeParse({ interviewDate: '2026-11-20T10:30' }).success, true);
+  assert.equal(scheduleInterviewSchema.safeParse({ interviewDate: '2026-11-20T10:30' }).success, false);
+  assert.equal(scheduleInterviewSchema.safeParse({ interviewDate: '2026-11-20T10:30:00+08:00' }).success, true);
 });
 
 function transaction(current: Record<string, unknown> | undefined) {
@@ -37,7 +38,7 @@ test('all missing transition targets return 404 and release their transaction', 
   for (const action of [() => repository.updateStatus('id', 'pending'),
     () => repository.scheduleInterview('id', '2026-11-20T10:30Z'),
     () => repository.markInterviewed('id'), () => repository.acceptApplication('id'),
-    () => repository.rejectApplication('id'), () => repository.assignApplication('id', 'News', 'Writer')]) {
+    () => repository.rejectApplication('id')]) {
     await assert.rejects(action(), statusCode(404));
     assert.deepEqual(events.slice(-2), ['ROLLBACK', 'release']);
   }
@@ -49,13 +50,10 @@ test('missing notes and delete targets return 404', async () => {
   await assert.rejects(repository.remove('id'), statusCode(404));
 });
 
-test('assignment requires acceptance and assigned applicants cannot lose acceptance', async () => {
-  const { updates } = transaction({ status: 'pending', assigned: false });
-  await assert.rejects(repository.assignApplication('id', 'News', 'Writer'), statusCode(409));
-  assert.equal(updates.length, 0);
-  mock.restoreAll();
-  transaction({ status: 'accepted', assigned: true });
+test('assigned applicants cannot lose acceptance', async () => {
+  const { updates } = transaction({ status: 'accepted', assigned: true });
   await assert.rejects(repository.rejectApplication('id'), statusCode(409));
+  assert.equal(updates.length, 0);
 });
 
 test('cancelling an interview resets date and flag; acceptance marks interviewed', async () => {
@@ -71,4 +69,11 @@ test('cancelling an interview resets date and flag; acceptance marks interviewed
 test('scheduled status requires a date', async () => {
   transaction({ status: 'pending', interview_date: null });
   await assert.rejects(repository.updateStatus('id', 'interview_scheduled'), statusCode(409));
+});
+
+test('rejection saves supplied notes and passes omission through unchanged', async () => {
+  const { updates } = transaction({ status: 'interview_completed', interviewed: true });
+  await repository.rejectApplication('id', 'Final notes');
+  await repository.rejectApplication('id');
+  assert.deepEqual(updates.map(params => params[4]), ['Final notes', null]);
 });

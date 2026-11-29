@@ -16,7 +16,7 @@ import {
   setTwoFaEnabled,
 } from "./auth.controller";
 import { changePasswordSchema, emailCodeSchema, loginSchema, twoFaPreferenceSchema } from "./auth.schema";
-import { cancelLogin, googleCallback, googleLink, googleStart, loginChallenge, resendEmailCode, verifyEmailCode } from './federated-login.controller';
+import { cancelLogin, googleCallback, googleLink, googleStart, loginChallenge, resendEmailCode, verifyLoginCode } from './federated-login.controller';
 
 // Strict rate limit on login attempts per IP
 const loginLimiter = rateLimit({
@@ -69,7 +69,7 @@ router.get('/google/callback', challengeLimiter, googleCallback);
 router.post('/google/link', loginLimiter, requireTrustedBrowserRequest, validate(loginSchema), googleLink);
 router.get('/login/challenge', challengeLimiter, loginChallenge);
 router.post('/login/cancel', challengeLimiter, requireTrustedBrowserRequest, cancelLogin);
-router.post('/2fa/verify', challengeLimiter, requireTrustedBrowserRequest, validate(emailCodeSchema), verifyEmailCode);
+router.post('/2fa/verify', challengeLimiter, requireTrustedBrowserRequest, validate(emailCodeSchema), verifyLoginCode);
 router.post('/2fa/resend', challengeLimiter, requireTrustedBrowserRequest, resendEmailCode);
 router.get("/me", authenticate, me);
 router.patch("/password", authenticate, passwordLimiter, validate(changePasswordSchema), changePassword);

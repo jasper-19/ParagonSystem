@@ -3,6 +3,7 @@ import { BehaviorSubject, firstValueFrom, of, Subject } from 'rxjs';
 import { vi } from 'vitest';
 import { ApplicationService } from '../../../../core/services/application.service';
 import { EditorialBoardService } from '../../../../core/services/editorial-board.service';
+import { SocketService } from '../../../../core/services/socket.service';
 import { StaffService } from '../../../../core/services/staff.service';
 import { Application } from '../../../../models/application.model';
 import { ApiBoard, EditorialBoardData } from '../../../../models/editorial-board.model';
@@ -21,30 +22,97 @@ describe('Staff directory workflow safeguards', () => {
   let editorial: Record<string, any>;
   let applications: Record<string, any>;
   let staff: Record<string, any>;
+  let applicationUpdates: () => void;
+  let stopApplicationUpdates: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     data = { academicYear: board.academicYear, sections: [{ title: 'Executive Editors', members: [{ name: 'Sample Editor', staffId: 'assigned', position: 'Senior Editor-In-Chief' }] }], adviser: { name: 'Sample Adviser', position: 'Adviser' }, coAdviser: { name: '', position: 'Co-Adviser' } };
     boardChanges = new BehaviorSubject(data); satisfied = new BehaviorSubject(false); staffChanges = new BehaviorSubject<StaffMember[]>([]);
     editorial = { board$: boardChanges, boardSatisfied$: satisfied, boardLoaded$: of(true), hasActiveBoard$: of(true), allBoards$: of([board]), activeBoardId: board.id,
       getCurrentBoard: () => data, createBoard: vi.fn(), assignApplicationToBoard: vi.fn(), addMemberToBoard: vi.fn(), updateMemberOnBoard: vi.fn(() => of(undefined)) };
-    applications = { applications$: of([applicant]), revokeAcceptance: vi.fn(), refresh: vi.fn() };
+    applications = { listAcceptedApplications: vi.fn((page: number) => of(candidatePage(page, 1, [applicant]))), revokeAcceptance: vi.fn() };
     staff = { staff$: staffChanges, update: vi.fn() };
+    stopApplicationUpdates = vi.fn();
     TestBed.configureTestingModule({ providers: [
       { provide: EditorialBoardService, useValue: editorial }, { provide: ApplicationService, useValue: applications },
       { provide: StaffService, useValue: staff }, { provide: CollegeService, useValue: {} },
+      { provide: SocketService, useValue: {
+        onApplicationsUpdated: (callback: () => void) => {
+          applicationUpdates = callback;
+          return stopApplicationUpdates;
+        },
+        onEditorialBoardUpdated: vi.fn(() => vi.fn()),
+      } },
     ] });
     component = TestBed.runInInjectionContext(() => new StaffDirectoryComponent());
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
   afterEach(() => { component.ngOnDestroy(); boardChanges.complete(); satisfied.complete(); staffChanges.complete(); TestBed.resetTestingModule(); vi.restoreAllMocks(); });
 
-  it('initializes accepted applicants with an explicit search clear', () => {
+  function candidatePage(page: number, totalPages: number, items: Application[] = []) {
+    return { page, limit: 50, total: totalPages * 50, totalPages, items };
+  }
+
+  function initializeDirectory(): void {
     vi.spyOn(component, 'loadActiveBoard').mockImplementation(() => {});
     vi.spyOn(component, 'loadAllBoards').mockImplementation(() => {});
     vi.spyOn(component, 'loadStaff').mockImplementation(() => {});
     vi.spyOn(component, 'loadColleges').mockImplementation(() => {});
     component.ngOnInit();
-    expect(applications['refresh']).toHaveBeenCalledExactlyOnceWith(1, 100, 'accepted', undefined);
+  }
+
+  it('loads the next accepted-applicant page even when the first has no eligible candidates', () => {
+    const laterApplicant = { ...applicant, id: 'later-applicant' };
+    applications['listAcceptedApplications']
+      .mockReturnValueOnce(of(candidatePage(1, 2, [{ ...applicant, assigned: true }])))
+      .mockReturnValueOnce(of(candidatePage(2, 2, [laterApplicant])));
+
+    initializeDirectory();
+    expect(applications['listAcceptedApplications']).toHaveBeenCalledExactlyOnceWith(1);
+    expect(component.awaitingAssignment()).toEqual([]);
+    expect(component.assignmentCandidatesTotalPages()).toBe(2);
+
+    component.loadAssignmentCandidates(2);
+    expect(applications['listAcceptedApplications']).toHaveBeenLastCalledWith(2);
+    expect(component.assignmentCandidatesPage()).toBe(2);
+    expect(component.awaitingAssignment()).toEqual([laterApplicant]);
+  });
+
+  it('surfaces request failure and retries the same page', () => {
+    const pending = new Subject<ReturnType<typeof candidatePage>>();
+    applications['listAcceptedApplications']
+      .mockReturnValueOnce(pending)
+      .mockReturnValueOnce(of(candidatePage(2, 2, [applicant])));
+
+    component.loadAssignmentCandidates(2);
+    expect(component.assignmentCandidatesLoading()).toBe(true);
+    pending.error(new Error('Unavailable'));
+    expect(component.assignmentCandidatesLoading()).toBe(false);
+    expect(component.assignmentCandidatesError()).toContain('Unable to load');
+
+    component.loadAssignmentCandidates();
+    expect(applications['listAcceptedApplications'].mock.calls).toEqual([[2], [2]]);
+    expect(component.assignmentCandidatesError()).toBeNull();
+    expect(component.awaitingAssignment()).toEqual([applicant]);
+  });
+
+  it('refreshes the active page on realtime updates and recovers if the last page disappears', () => {
+    applications['listAcceptedApplications']
+      .mockReturnValueOnce(of(candidatePage(1, 2)))
+      .mockReturnValueOnce(of(candidatePage(2, 2, [applicant])))
+      .mockReturnValueOnce(of(candidatePage(2, 1)))
+      .mockReturnValueOnce(of(candidatePage(1, 1)));
+
+    initializeDirectory();
+    component.loadAssignmentCandidates(2);
+    applicationUpdates();
+
+    expect(applications['listAcceptedApplications'].mock.calls).toEqual([[1], [2], [2], [1]]);
+    expect(component.assignmentCandidatesPage()).toBe(1);
+    expect(component.assignmentCandidatesTotalPages()).toBe(1);
+    expect(component.awaitingAssignment()).toEqual([]);
+    component.ngOnDestroy();
+    expect(stopApplicationUpdates).toHaveBeenCalledOnce();
   });
 
   it('preserves eligibility and the two-position limit when listing staff available for assignment', async () => {

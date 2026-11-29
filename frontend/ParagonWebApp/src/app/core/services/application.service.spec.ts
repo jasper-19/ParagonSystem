@@ -33,6 +33,27 @@ describe('Application query filter persistence', () => {
     req.flush({ items: [], page: Number(req.request.params.get('page')), limit: Number(req.request.params.get('limit')), total: 0, totalPages: 1 });
   }
 
+  it('fetches a bounded accepted page without changing the applications screen filters', () => {
+    service.refresh(3, 10, 'pending', 'sample');
+    finish(request());
+
+    service.listAcceptedApplications(2).subscribe();
+    const accepted = request();
+    expect(accepted.request.params.get('page')).toBe('2');
+    expect(accepted.request.params.get('limit')).toBe('50');
+    expect(accepted.request.params.get('status')).toBe('accepted');
+    expect(accepted.request.params.has('search')).toBe(false);
+    finish(accepted);
+
+    expect(service.activePage()).toBe(3);
+    applicationsUpdated();
+    const realtime = request();
+    expect(realtime.request.params.get('page')).toBe('3');
+    expect(realtime.request.params.get('status')).toBe('pending');
+    expect(realtime.request.params.get('search')).toBe('sample');
+    finish(realtime);
+  });
+
   it('clears search and status when callers explicitly pass undefined', () => {
     service.refresh(1, 10, 'pending', 'sample'); finish(request());
     service.refresh(1, 10, 'pending', undefined);

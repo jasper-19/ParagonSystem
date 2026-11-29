@@ -303,9 +303,18 @@
       </h3>
     </div>
 
-  <ng-container
-    *ngIf="awaitingAssignment$ | async as awaiting"
-  >
+  @if (assignmentCandidatesLoading()) {
+    <p role="status" class="px-4 py-8 text-center text-sm text-slate-600">Loading applicants awaiting assignment…</p>
+  } @else if (assignmentCandidatesError(); as error) {
+    <div class="flex flex-wrap items-center justify-center gap-3 px-4 py-8 text-sm text-slate-700">
+      <p role="alert">{{ error }}</p>
+      <button type="button" (click)="loadAssignmentCandidates()"
+        class="min-h-11 rounded-lg border border-slate-300 px-4 font-semibold text-[#000035] hover:bg-slate-50">
+        Try again
+      </button>
+    </div>
+  } @else {
+    @let awaiting = awaitingAssignment();
 
   <div
     *ngIf="awaiting.length === 0"
@@ -335,7 +344,9 @@
     </div>
 
     <p class="mt-3 text-sm font-semibold text-slate-700">
-      No applicants awaiting assignment
+      {{ assignmentCandidatesTotalPages() > 1
+        ? 'No applicants awaiting assignment on this page'
+        : 'No applicants awaiting assignment' }}
     </p>
 
     <p
@@ -568,7 +579,25 @@
           </div>
         </article>
     </div>
-  </ng-container>
+  }
+  @if (assignmentCandidatesTotalPages() > 1 || assignmentCandidatesPage() > 1) {
+    <nav aria-label="Applicants awaiting assignment pagination"
+      class="flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 px-4 py-3 sm:px-5 lg:px-6">
+      <button type="button" (click)="loadAssignmentCandidates(assignmentCandidatesPage() - 1)"
+        [disabled]="assignmentCandidatesLoading() || assignmentCandidatesPage() <= 1"
+        class="min-h-11 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-[#000035] hover:bg-slate-50 disabled:opacity-50">
+        Previous
+      </button>
+      <span aria-live="polite" class="text-sm text-slate-600">
+        Page {{ assignmentCandidatesPage() }} of {{ assignmentCandidatesTotalPages() }}
+      </span>
+      <button type="button" (click)="loadAssignmentCandidates(assignmentCandidatesPage() + 1)"
+        [disabled]="assignmentCandidatesLoading() || assignmentCandidatesPage() >= assignmentCandidatesTotalPages()"
+        class="min-h-11 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-[#000035] hover:bg-slate-50 disabled:opacity-50">
+        Next
+      </button>
+    </nav>
+  }
   </div>
 
 

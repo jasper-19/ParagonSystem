@@ -24,11 +24,16 @@ import type {
 } from "./pdf-processing/pdf.types";
 import { pdfConfig } from "../../config/pdf";
 import { privatePdfKey } from '../../storage/private-pdf-path';
+import {
+  withReservedPdfUpload,
+  type StorageUploadConnection,
+} from "../../storage/storage-cleanup.repository";
 
 export type SpecialIssueCreateDependencies = {
   repository: {
     create(
-      data: repository.CreateSpecialIssueRecord
+      data: repository.CreateSpecialIssueRecord,
+      connection: StorageUploadConnection
     ): Promise<{
       id: string;
       title?: unknown;
@@ -36,19 +41,16 @@ export type SpecialIssueCreateDependencies = {
       type?: unknown;
       [key: string]: unknown;
     }>;
-    enqueueStorageCleanup(
-      storagePath: string,
-      reason: string,
-      errorMessage: string
-    ): Promise<void>;
   };
   storage: StorageService;
+  withReservedUpload: typeof withReservedPdfUpload;
   processor: PdfProcessor;
 };
 
 const defaultCreateDependencies: SpecialIssueCreateDependencies = {
   repository,
   storage: storageService,
+  withReservedUpload: withReservedPdfUpload,
   processor: pdfProcessor,
 };
 
@@ -160,6 +162,35 @@ function assertNotCancelled(signal?: AbortSignal): void {
   }
 }
 
+async function uploadProcessedPdf(
+  storage: StorageService,
+  key: string,
+  processed: ProcessedPdf,
+  signal?: AbortSignal
+): Promise<repository.PdfStorageMetadata> {
+  assertNotCancelled(signal);
+  const deadline = AbortSignal.timeout(60_000);
+  await storage.uploadFile(key, processed.filePath, {
+    contentType: "application/pdf",
+    cacheControl: "0",
+    upsert: false,
+    signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
+  });
+  assertNotCancelled(signal);
+  return {
+    storagePath: key,
+    originalFilename: processed.originalFilename,
+    mimeType: "application/pdf",
+    originalSizeBytes: processed.originalSizeBytes,
+    optimizedSizeBytes: processed.optimizedSizeBytes,
+    compressionPercent: processed.compressionPercent,
+    pageCount: processed.pageCount,
+    sha256: processed.sha256,
+    compressionProfile: processed.profile,
+    processor: processed.processor,
+  };
+}
+
 async function createUploadedIssue(
   data: CreateIssueInput | CreateMultipartIssueInput,
   file: UploadedPdfFile | undefined,
@@ -194,47 +225,19 @@ async function createUploadedIssue(
   }
   const uploadId = randomUUID();
   const objectKey = privatePdfKey(uploadId);
-  let uploadAttempted = false;
   let uploadDurationMs = 0;
 
   try {
-    if (signal?.aborted) {
-      throw Object.assign(new Error("Request was cancelled"), {
-        statusCode: 499,
-      });
-    }
-
-    uploadAttempted = true;
-    const uploadStartedAt = performance.now();
-    await dependencies.storage.uploadFile(
-      objectKey,
-      processed.filePath,
-      {
-        contentType: "application/pdf",
-        cacheControl: "0",
-        upsert: false,
-        ...(signal ? { signal } : {}),
-      }
-    );
-    uploadDurationMs = performance.now() - uploadStartedAt;
     assertNotCancelled(signal);
-
-    const pdfUrl = dependencies.storage.getPublicUrl(objectKey);
-    const created = await dependencies.repository.create({
-      ...data,
-      pdfUrl,
-      pdfMetadata: {
-        storagePath: objectKey,
-        originalFilename: processed.originalFilename,
-        mimeType: "application/pdf",
-        originalSizeBytes: processed.originalSizeBytes,
-        optimizedSizeBytes: processed.optimizedSizeBytes,
-        compressionPercent: processed.compressionPercent,
-        pageCount: processed.pageCount,
-        sha256: processed.sha256,
-        compressionProfile: processed.profile,
-        processor: processed.processor,
-      },
+    const created = await dependencies.withReservedUpload(objectKey, async connection => {
+      const uploadStartedAt = performance.now();
+      const pdfMetadata = await uploadProcessedPdf(dependencies.storage, objectKey, processed, signal);
+      uploadDurationMs = performance.now() - uploadStartedAt;
+      return dependencies.repository.create({
+        ...data,
+        pdfUrl: dependencies.storage.getPublicUrl(objectKey),
+        pdfMetadata,
+      }, connection);
     });
 
     logPdfEvent("special_issue_pdf_created", {
@@ -253,38 +256,6 @@ async function createUploadedIssue(
     });
 
     return created;
-  } catch (error) {
-    if (uploadAttempted) {
-      try {
-        await dependencies.storage.remove([objectKey]);
-      } catch (cleanupError) {
-        logPdfEvent("special_issue_pdf_compensation_failed", {
-          objectKey,
-          message:
-            cleanupError instanceof Error
-              ? cleanupError.message
-              : "Unknown cleanup error",
-        });
-        await dependencies.repository
-          .enqueueStorageCleanup(
-            objectKey,
-            "create-compensation",
-            cleanupError instanceof Error
-              ? cleanupError.message
-              : "Unknown cleanup error"
-          )
-          .catch(queueError => {
-            logPdfEvent("special_issue_pdf_cleanup_queue_failed", {
-              objectKey,
-              message:
-                queueError instanceof Error
-                  ? queueError.message
-                  : "Unknown cleanup queue error",
-            });
-          });
-      }
-    }
-    throw error;
   } finally {
     if (
       processed.temporaryOutputPath &&
@@ -312,8 +283,8 @@ async function createUploadedIssue(
   }
 }
 
-export async function updateIssue(id: string, data: unknown) {
-  return repository.update(id, data);
+export async function updateIssue(id: string, data: unknown, audit?: Parameters<typeof repository.update>[2]) {
+  return repository.update(id, data, audit);
 }
 
 export async function deleteIssue(id: string) {
@@ -328,37 +299,14 @@ export async function deleteIssue(id: string) {
     );
   }
 
-  if (removed.storagePath) {
-    try {
-      await storageService.remove([removed.storagePath]);
-    } catch (error) {
-      const message =
-        error instanceof Error ? error.message : "Unknown cleanup error";
-      await repository
-        .enqueueStorageCleanup(
-          removed.storagePath,
-          "special-issue-delete",
-          message
-        )
-        .catch(queueError => {
-          logPdfEvent("special_issue_pdf_cleanup_queue_failed", {
-            objectKey: removed.storagePath!,
-            message:
-              queueError instanceof Error
-                ? queueError.message
-                : "Unknown cleanup queue error",
-          });
-        });
-    }
-  }
 }
 
-export async function updateIssueStatus(id: string, status: string) {
+export async function updateIssueStatus(id: string, status: string, audit?: Parameters<typeof repository.update>[2]) {
   if (!ISSUE_STATUS_VALUES.includes(status as IssueStatus)) {
     throw Object.assign(new Error(`Invalid status: ${status}`), { statusCode: 400 });
   }
 
-  return repository.update(id, { status });
+  return repository.update(id, { status }, audit);
 }
 
 export type SpecialIssueReplacementDependencies = {
@@ -370,21 +318,19 @@ export type SpecialIssueReplacementDependencies = {
       id: string,
       expected: repository.PdfMutationState,
       pdfUrl: string,
-      metadata: repository.PdfStorageMetadata
-    ): Promise<Record<string, unknown> & { id: string }>;
-    enqueueStorageCleanup(
-      storagePath: string,
-      reason: string,
-      errorMessage: string
-    ): Promise<void>;
+      metadata: repository.PdfStorageMetadata,
+      connection: StorageUploadConnection
+    ): Promise<{ issue: Record<string, unknown> & { id: string }; retired: repository.RetiredPdf | null }>;
   };
   storage: StorageService;
+  withReservedUpload: typeof withReservedPdfUpload;
   processor: PdfProcessor;
 };
 
 const defaultReplacementDependencies: SpecialIssueReplacementDependencies = {
   repository,
   storage: storageService,
+  withReservedUpload: withReservedPdfUpload,
   processor: pdfProcessor,
 };
 
@@ -455,75 +401,14 @@ async function replaceUploadedIssuePdf(
 
   const uploadId = randomUUID();
   const objectKey = privatePdfKey(uploadId);
-  let uploadAttempted = false;
-  let databaseUpdated = false;
-
   try {
-    if (signal?.aborted) {
-      throw Object.assign(new Error("Request was cancelled"), {
-        statusCode: 499,
-      });
-    }
-
-    uploadAttempted = true;
-    await dependencies.storage.uploadFile(
-      objectKey,
-      processed.filePath,
-      {
-        contentType: "application/pdf",
-        cacheControl: "0",
-        upsert: false,
-        ...(signal ? { signal } : {}),
-      }
-    );
-
     assertNotCancelled(signal);
-    const metadata: repository.PdfStorageMetadata = {
-      storagePath: objectKey,
-      originalFilename: processed.originalFilename,
-      mimeType: "application/pdf",
-      originalSizeBytes: processed.originalSizeBytes,
-      optimizedSizeBytes: processed.optimizedSizeBytes,
-      compressionPercent: processed.compressionPercent,
-      pageCount: processed.pageCount,
-      sha256: processed.sha256,
-      compressionProfile: processed.profile,
-      processor: processed.processor,
-    };
-
-    const updated = await dependencies.repository.replacePdf(
-      id,
-      current,
-      dependencies.storage.getPublicUrl(objectKey),
-      metadata
-    );
-    databaseUpdated = true;
-
-    if (current.storagePath && current.storagePath !== objectKey) {
-      try {
-        await dependencies.storage.remove([current.storagePath]);
-      } catch (cleanupError) {
-        const message =
-          cleanupError instanceof Error
-            ? cleanupError.message
-            : "Unknown cleanup error";
-        await dependencies.repository
-          .enqueueStorageCleanup(
-            current.storagePath,
-            "special-issue-replacement",
-            message
-          )
-          .catch(queueError => {
-            logPdfEvent("special_issue_pdf_cleanup_queue_failed", {
-              objectKey: current.storagePath!,
-              message:
-                queueError instanceof Error
-                  ? queueError.message
-                  : "Unknown cleanup queue error",
-            });
-          });
-      }
-    }
+    const { issue } = await dependencies.withReservedUpload(objectKey, async connection => {
+      const metadata = await uploadProcessedPdf(dependencies.storage, objectKey, processed, signal);
+      return dependencies.repository.replacePdf(
+        id, current, dependencies.storage.getPublicUrl(objectKey), metadata, connection
+      );
+    });
 
     logPdfEvent("special_issue_pdf_replaced", {
       issueId: id,
@@ -537,26 +422,7 @@ async function replaceUploadedIssuePdf(
       ...(processed.optimizationReason ? { optimizationReason: processed.optimizationReason } : {}),
       ...(processed.qpdfStatus ? { qpdfStatus: processed.qpdfStatus } : {}),
     });
-    return updated;
-  } catch (error) {
-    if (uploadAttempted && !databaseUpdated) {
-      try {
-        await dependencies.storage.remove([objectKey]);
-      } catch (cleanupError) {
-        const message =
-          cleanupError instanceof Error
-            ? cleanupError.message
-            : "Unknown cleanup error";
-        await dependencies.repository
-          .enqueueStorageCleanup(
-            objectKey,
-            "replacement-compensation",
-            message
-          )
-          .catch(() => undefined);
-      }
-    }
-    throw error;
+    return issue;
   } finally {
     if (
       processed.temporaryOutputPath &&

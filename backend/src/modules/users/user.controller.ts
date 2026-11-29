@@ -1,8 +1,7 @@
 import { Request, Response } from "express";
 import { asyncHandler } from "../../utils/asyncHandler";
 import * as service from "./user.service";
-import * as sessionRepository from "../auth/session.repository";
-import { auditLog } from "../activity-logs/activity-log.audit";
+import { auditLog, transactionAuditLog } from "../activity-logs/activity-log.audit";
 import { emitUserAccountsUpdated } from "../../realtime/socket.events";
 
 /** GET /api/users (admin) */
@@ -53,30 +52,15 @@ export const patchUser = asyncHandler(async (req: Request, res: Response) => {
     role,
     staffId,
     isActive,
-  });
+  }, transactionAuditLog(req, "UPDATE", "USERS", "Updated account and revoked existing sessions", {
+    resourceId: id,
+    details: { fields: Object.keys(req.body), passwordChanged: password !== undefined },
+  }));
   if (!updated) {
     res.status(404).json({ error: "User not found" });
     return;
   }
 
-  await auditLog(req, "UPDATE", "USERS", `Updated user: ${updated.username}`, {
-    resourceId: updated.id,
-    details: {
-      fields: Object.keys(req.body), role: updated.role, isActive: updated.isActive,
-      staffId: updated.staffId ?? null, passwordChanged: password !== undefined,
-    },
-  });
-
-  if (
-    password !== undefined ||
-    role !== undefined ||
-    isActive === false
-  ) {
-    await sessionRepository.revokeAllOtherSessions(id);
-    await auditLog(req, "REVOKE_OTHER_SESSIONS", "AUTH", "Revoked sessions after account update", {
-      resourceId: id,
-    });
-  }
   emitUserAccountsUpdated();
   res.json(service.toPublicUser(updated));
 });

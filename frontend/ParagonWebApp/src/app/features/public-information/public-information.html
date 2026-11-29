@@ -91,6 +91,9 @@
             @if (section.id === 'our-work') {
               <a routerLink="/special-issues" class="information-text-link">Browse special issues</a>
             }
+            @if (pageKey() === 'privacy-policy' && section.id === 'information-you-share') {
+              <a routerLink="/join" fragment="applicant-privacy" class="information-text-link">Read the applicant privacy notice</a>
+            }
           </section>
         }
 

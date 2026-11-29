@@ -7,6 +7,8 @@ import { updateMediaSchema } from "./media.schema";
 import * as controller from "./media.controller";
 import { idParamSchema } from "../../schemas/common.schema";
 import * as settingsService from "../settings/settings.service";
+import { mediaDeliveryMode } from '../../storage/publication-media-path';
+import { createPublicationMediaHandler } from './publication-media.controller';
 
 const router = Router();
 
@@ -71,7 +73,12 @@ async function configuredUpload(req: Request, res: Response): Promise<void> {
   }
 }
 
-router.get("/:id/file", validateParams(idParamSchema), controller.getMediaFile);
+const protectedMedia = createPublicationMediaHandler();
+router.get('/objects/*objectPath', protectedMedia);
+router.get("/:id/file", validateParams(idParamSchema), (req, res, next) => {
+  if (mediaDeliveryMode() === 'legacy') return controller.getMediaFile(req, res, next);
+  return protectedMedia(req, res, next);
+});
 
 router.get("/", authenticate, requireAdmin, controller.getMedia);
 router.post("/upload", authenticate, requireAdmin, configuredUpload);

@@ -23,6 +23,20 @@ test("credential binding hides hashes and rejects tokens issued before the fix",
   assert.throws(() => verifyAuthToken(signAuthToken({ subject: userId, role: "admin", sid })));
 });
 
+test("production rejects previous administrator tokens and accepts factor-bound sessions", () => {
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
+  try {
+    assert.throws(() => verifyAuthToken(token()));
+    assert.throws(() => verifyAuthToken(signAuthToken({ subject: "env-admin", role: "admin" })));
+    const verified = signAuthToken({ subject: userId, role: "admin", sid, passwordHash: "old-hash", authVersion: "0", mfa: "email" });
+    assert.equal(verifyAuthToken(verified).mfa, "email");
+  } finally {
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+  }
+});
+
 test("password reset invalidates a token even when an old-password login completes later", async () => {
   const oldLoginToken = token();
   mock.method(pool, "query", async () => ({ rows: [{ password_hash: "new-hash", auth_version: "0" }] }));

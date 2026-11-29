@@ -5,6 +5,27 @@ sign-in is an additional way for an existing staff account to sign in. It never
 creates users or grants roles. Email verification can be enabled in Profile →
 Security settings after Google linking.
 
+## Required administrator factors
+
+- Staff-affiliated administrators sign in with their PARAGON password and a code
+  sent to their linked Gmail. Google-first sign-in also requires the PARAGON
+  password before sending the code. First-time linking requires the staff Gmail
+  and PARAGON credentials. The administrator factor cannot be disabled in Profile.
+- Google-only developer administrators must complete Google sign-in and enter an
+  authenticator code. For each account, generate a separate random 160-bit seed
+  encoded as 32 uppercase Base32 characters and enroll it securely in a standard
+  six-digit, 30-second TOTP authenticator. Store the seed only in the backend
+  secret `AUTH_DEVELOPER_TOTP_SECRETS`, a JSON object keyed by the opaque user ID
+  printed by the provisioning command. Exchange seeds through the approved secret
+  channel and keep them out of logs, tickets, source, and frontend configuration.
+- Before promotion, verify mail delivery, Gmail linking, and all administrator
+  sign-in routes on staging. Confirm at least one recovery administrator can sign
+  in with an independent authenticator. Production rejects old administrator
+  tokens that lack factor proof, so administrators must sign in again.
+- For a lost or compromised developer authenticator, a separate authorized
+  operator replaces the seed in the backend secret and securely enrolls the new
+  factor. Verify the old factor and its previously issued sessions are rejected.
+
 ## Configuration
 
 Before enabling this feature in a deployment:
@@ -36,9 +57,8 @@ Before enabling this feature in a deployment:
    `lax`. `strict` prevents the OAuth browser return from carrying its state cookie.
    Browsers that block third-party cookies may require frontend/API custom domains
    under the same site, as with the existing session-cookie flow.
-5. Keep `ALLOW_ENV_ADMIN=false` in production. The existing explicitly enabled
-   environment administrator is a separate recovery account with no DB-backed
-   Google identity or email 2FA preference. It is not covered by this feature.
+5. Keep `ALLOW_ENV_ADMIN=false` in production. Use a provisioned administrator
+   with a verified recovery factor for recovery.
 
 No production migration, environment changes, or deployment is authorized by a
 local test. Obtain the project's required approval before those release actions.
@@ -54,8 +74,9 @@ Angular environment files or browser storage.
 2. On first use, confirm the existing PARAGON username and password. Both accounts
    must have the exact same normalized Gmail address. Google `sub`, rather than
    email, becomes the persisted identity. Existing links cannot be silently replaced.
-3. Enable email verification under Profile → Security within five minutes of signing
-   in. Changing the setting signs out existing sessions and requires a new login.
+3. Staff accounts that lack administrator privileges can enable email verification
+   under Profile → Security within five minutes of signing in. Changing the setting
+   signs out existing sessions and requires a new login.
 4. With verification enabled, both password and Google sign-in send a six-digit
    code to the linked Gmail mailbox. No session is created until the code succeeds.
    Codes expire after five minutes. Pending login expires after ten minutes.
@@ -70,8 +91,8 @@ Changing the staff email unlinks Google, revokes sessions, advances the account
 version, and invalidates pending challenges. The user must link the new registered
 Gmail through Google plus their PARAGON password. Email delivery failures do not
 issue a session. An unavailable mail provider prevents email-protected logins;
-restore provider access before attempting recovery. Email verification after Google
-sign-in uses the same Google mailbox and does not establish independent Google MFA.
+restore provider access before attempting recovery. For an administrator, Google
+sign-in also requires the independent PARAGON password before email verification.
 
 ## API contract
 
@@ -80,7 +101,8 @@ sign-in uses the same Google mailbox and does not establish independent Google M
 - `POST /api/auth/google/start {}` → `{authorizationUrl}`; the browser follows it.
 - `GET /api/auth/google/callback` → fixed frontend status redirect after OAuth.
 - `POST /api/auth/google/link {username,password}` → normal login result.
-- `GET /api/auth/login/challenge` → `{kind:'email'|'google-link',maskedEmail}`, or 404.
+- `GET /api/auth/login/challenge` returns the pending `email`, `google-link`,
+  `google-confirm`, or `authenticator` step, or 404.
 - `POST /api/auth/2fa/verify {code}` → `{ok:true}` after one-time consumption.
 - `POST /api/auth/2fa/resend {}` → `{maskedEmail}`; 429 on delivery limits.
 - `POST /api/auth/login/cancel {}` → `{ok:true}`; deletes browser's pending challenge.
@@ -92,6 +114,14 @@ database key. Codes are HMACed with the separate server secret and challenge ID.
 OAuth uses state, nonce, PKCE and the Google library's ID-token verification.
 
 ## Verification
+
+Set `AUTH_BREACHED_PASSWORD_FILE` on the backend to an operator-maintained,
+local file of known breached-password SHA-1 digests, one 40-character hexadecimal
+digest per line, at most 8 MiB. Restart the backend after replacing the file.
+The digest is used only for an offline match. Password storage still uses bcrypt.
+When the list is unavailable, production blocks new credentials and password
+changes. Existing sign-in continues. Verify rejection using a staging fixture
+password and verify an unrelated new password can be saved.
 
 Run from `backend`:
 

@@ -33,6 +33,7 @@ export class ApplicationsComponent implements OnInit {
   readonly settingsSaving = signal(false);
 
   readonly announcementDraft = signal('');
+  readonly privacyNoticeDraft = signal<string | null>(null);
   readonly settingsError = signal('');
 
   readonly reviewAction =
@@ -641,6 +642,12 @@ export class ApplicationsComponent implements OnInit {
     });
   }
 
+  savePrivacyNotice(): void {
+    const notice = this.privacyNoticeDraft()?.trim();
+    if (!notice || notice.length < 20 || notice.length > 5000) return;
+    this.saveApplicationSettings({ applicantPrivacyNotice: notice });
+  }
+
   onAnnouncementChange(value: string): void {
     this.announcementDraft.set(value);
     this.announcementDirty.set(true);
@@ -676,8 +683,11 @@ export class ApplicationsComponent implements OnInit {
       .subscribe({
         next: settings => {
           this.applicationSettings.set(settings);
-          this.announcementDraft.set(settings.announcement);
-          this.announcementDirty.set(false);
+          if (patch.announcement !== undefined) {
+            this.announcementDraft.set(settings.announcement);
+            this.announcementDirty.set(false);
+          }
+          if (patch.applicantPrivacyNotice !== undefined) this.privacyNoticeDraft.set(null);
         },
         error: err => {
           console.error('Failed to save application settings', err);

@@ -51,6 +51,7 @@ jobs:
         env:
           AUTH_LOCAL_DB_TESTS: '1'
           HARDENING_LOCAL_DB_TESTS: '1'
+          MIGRATION_LOCAL_DB_TESTS: '1'
           PHOTO_CREDIT_DB_TEST: '1'
 
   frontend:

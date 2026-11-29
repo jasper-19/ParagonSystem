@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { BehaviorSubject, Observable, tap } from 'rxjs';
+import { BehaviorSubject, Observable, map, tap } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { JoinApplication } from '../../features/join/models/join-application.model';
 import { Application } from '../../models/application.model';
@@ -113,13 +113,12 @@ export class ApplicationService {
   // Data Loading
   // ====================================
 
-  private loadApplications(
+  private fetchApplications(
     page = 1,
     limit = 10,
     status?: string,
     search?: string
-  ): void {
-
+  ): Observable<PaginatedApplications> {
     let params = new HttpParams()
       .set('page', page)
       .set('limit', limit);
@@ -132,13 +131,27 @@ export class ApplicationService {
       params = params.set('search', search);
     }
 
+    return this.http.get<PaginatedApplications>(this.apiUrl, { params }).pipe(
+      map(response => ({
+        ...response,
+        items: response.items.map(application => this.parseDates(application)),
+      }))
+    );
+  }
+
+  listAcceptedApplications(page: number): Observable<PaginatedApplications> {
+    return this.fetchApplications(page, 50, 'accepted');
+  }
+
+  private loadApplications(
+    page = 1,
+    limit = 10,
+    status?: string,
+    search?: string
+  ): void {
     this.listLoading.set(true);
     this.listError.set(null);
-    this.http
-      .get<PaginatedApplications>(
-        this.apiUrl,
-        { params }
-      )
+    this.fetchApplications(page, limit, status, search)
       .pipe(
         finalize(() => {
           this.listLoading.set(false);
@@ -170,11 +183,7 @@ export class ApplicationService {
             response.totalPages
           );
 
-          this.applicationsSubject.next(
-            response.items.map(app =>
-              this.parseDates(app)
-            )
-          );
+          this.applicationsSubject.next(response.items);
         },
 
         error: error => {

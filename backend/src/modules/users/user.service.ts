@@ -1,4 +1,5 @@
 import bcrypt from "bcrypt";
+import { assertPasswordNotBreached } from '../../security/breached-password';
 import { User, PublicUser, UserWithStaff } from "./user.types";
 import * as repository from "./user.repository";
 import { developerEmail } from '../auth/developer-account.repository';
@@ -52,6 +53,7 @@ export async function createUser(input: {
     });
   }
 
+  await assertPasswordNotBreached(input.password);
   const passwordHash = await bcrypt.hash(input.password, BCRYPT_ROUNDS);
   const payload: { username: string; passwordHash: string; role: string; staffId?: string } = {
     username: input.username,
@@ -70,7 +72,8 @@ export async function updateUser(
     staffId: string | null;
     twoFaEnabled: boolean;
     isActive: boolean;
-  }>
+  }>,
+  audit?: Parameters<typeof repository.updateUser>[2]
 ): Promise<User | undefined> {
   const existing = await repository.findById(id);
   if (!existing) return undefined;
@@ -82,6 +85,7 @@ export async function updateUser(
 
   const repoPatch: any = {};
   if (patch.password !== undefined) {
+    await assertPasswordNotBreached(patch.password);
     repoPatch.passwordHash = await bcrypt.hash(patch.password, BCRYPT_ROUNDS);
   }
   if (patch.role !== undefined) {
@@ -97,11 +101,20 @@ export async function updateUser(
     repoPatch.isActive = patch.isActive;
   }
 
-  return repository.updateUser(id, repoPatch);
+  return repository.updateUser(id, repoPatch, audit);
 }
 
 export async function listUsers(): Promise<User[]> {
   return repository.listAll();
+}
+
+export async function changePasswordForSession(
+  input: Omit<Parameters<typeof repository.changePasswordForSession>[0], "newPasswordHash">,
+  newPassword: string
+): Promise<boolean> {
+  await assertPasswordNotBreached(newPassword);
+  const newPasswordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+  return repository.changePasswordForSession({ ...input, newPasswordHash });
 }
 
 export async function listManagedUsers() {

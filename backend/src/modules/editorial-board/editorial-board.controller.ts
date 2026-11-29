@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import * as service from "./editorial-board.service";
 import * as notificationService from "../notifications/notification.service";
-import { auditLog } from "../activity-logs/activity-log.audit";
+import { auditLog, transactionAuditLog } from "../activity-logs/activity-log.audit";
 import { asyncHandler } from "../../utils/asyncHandler";
 import { toPublicBoard, toPublicBoardMember } from "./editorial-board.service";
 import { assignApplicationToBoardSchema } from "./editorial-board.schema";
@@ -269,30 +269,11 @@ export const assignApplication =
         await service
           .assignApplicationToBoard(
             boardId,
-            parsed.data
+            parsed.data,
+            assignment => transactionAuditLog(req, 'ASSIGN_APPLICATION', 'EDITORIAL_BOARDS',
+              'Assigned an accepted applicant to the editorial board.',
+              { resourceId: assignment.memberId, details: assignment })
           );
-
-      await auditLog(
-        req,
-        "ASSIGN_APPLICATION",
-        "EDITORIAL_BOARDS",
-        "Assigned an accepted applicant to the editorial board.",
-        {
-          resourceId:
-            result.boardMember.id,
-          details: {
-            boardId,
-            applicationId:
-              result.application.id,
-            staffId:
-              result.staff.id,
-            section:
-              result.boardMember.section,
-            role:
-              result.boardMember.role,
-          },
-        }
-      );
 
     emitEditorialBoardUpdated();
 

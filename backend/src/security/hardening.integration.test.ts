@@ -54,15 +54,12 @@ test('isolated local PostgreSQL: admin concurrency, application state and durabl
         assert.equal((await fixture.query('SELECT * FROM user_sessions WHERE revoked_at IS NOT NULL')).rowCount, 1);
       });
 
-      await t.test('assignment versus rejection cannot leave a rejected application assigned', async () => {
-        await fixture.query("INSERT INTO applications (id,status) VALUES ('app','accepted')");
-        const results = await Promise.allSettled([
-          applications.assignApplication('app', 'News', 'Writer'), applications.rejectApplication('app'),
-        ]);
-        assert.equal(results.filter(r => r.status === 'fulfilled').length, 1);
-        assert.equal((results.find(r => r.status === 'rejected') as PromiseRejectedResult).reason.statusCode, 409);
+      await t.test('rejecting an assigned application preserves its acceptance', async () => {
+        await fixture.query("INSERT INTO applications (id,status,assigned) VALUES ('app','accepted',true)");
+        await assert.rejects(applications.rejectApplication('app'), { statusCode: 409 });
         const row = (await fixture.query("SELECT * FROM applications WHERE id='app'")).rows[0];
-        assert.ok(!row.assigned || row.status === 'accepted');
+        assert.equal(row.status, 'accepted');
+        assert.equal(row.assigned, true);
         await fixture.query("INSERT INTO applications (id,status,interviewed,interview_date) VALUES ('cancel','interview_scheduled',true,NOW())");
         await applications.updateStatus('cancel', 'pending');
         const cancelled = (await fixture.query("SELECT * FROM applications WHERE id='cancel'")).rows[0];

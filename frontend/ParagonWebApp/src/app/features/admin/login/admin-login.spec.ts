@@ -105,6 +105,31 @@ describe('Admin Google and email-code login', () => {
     expect(auth['login']).not.toHaveBeenCalled(); expect(navigate).toHaveBeenCalledWith('/admin');
   });
 
+  it('asks a linked administrator for their PARAGON password and waits for their email code', async () => {
+    query = { google: 'link' };
+    auth['loginChallenge']!.mockReturnValue(of({ kind: 'google-confirm', maskedEmail: 'f***@gmail.com' }));
+    auth['linkGoogleAccount']!.mockReturnValue(of({ twoFactorRequired: true, maskedEmail: 'f***@gmail.com' }));
+    await create();
+    const route = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    expect(fixture.nativeElement.textContent).toContain('Confirm your PARAGON credentials');
+    component.form.setValue({ username: 'fixture', password: 'Fixture password 29!' });
+    component.submit();
+    expect(auth['linkGoogleAccount']).toHaveBeenCalledWith('fixture', 'Fixture password 29!');
+    expect(route).toHaveBeenCalledWith(['/admin/login/verify'], expect.any(Object));
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('accepts the developer authenticator code without offering email resend', async () => {
+    auth['loginChallenge']!.mockReturnValue(of({ kind: 'authenticator' }));
+    await create(true);
+    expect(fixture.nativeElement.textContent).toContain('authenticator app');
+    expect(fixture.nativeElement.textContent).not.toContain('Resend code');
+    component.codeForm.setValue({ code: '012345' });
+    component.verifyCode();
+    expect(auth['verifyLoginCode']).toHaveBeenCalledWith('012345');
+    expect(navigate).toHaveBeenCalledWith('/admin');
+  });
+
   it('checks the server session instead of trusting a Google success query parameter', async () => {
     query = { google: 'success' };
     auth['finishGoogleLogin']!.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 401 })));

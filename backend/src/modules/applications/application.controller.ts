@@ -1,8 +1,8 @@
 import { Request, Response, NextFunction } from "express";
 import * as service from "./application.service";
-import { auditLog } from "../activity-logs/activity-log.audit";
+import { auditLog, transactionAuditLog } from "../activity-logs/activity-log.audit";
 import { asyncHandler } from "../../utils/asyncHandler";
-import { emitApplicationsUpdated, emitApplicationSettingsUpdated } from "../../realtime/socket.events";
+import { emitApplicationsUpdated, emitApplicationSettingsUpdated, emitEditorialBoardUpdated } from "../../realtime/socket.events";
 
 /** GET /api/applications?page=&limit=&status=&search=&sort=&order= */
 export const getApplications = asyncHandler(
@@ -140,11 +140,13 @@ export const acceptApplication = asyncHandler(
 export const rejectApplication = asyncHandler(
   async (req: Request, res: Response) => {
     const id = req.params["id"] as string;
-    const updated = await service.rejectApplication(id);
+    const { interviewNotes } = req.body as { interviewNotes?: string };
+    const updated = await service.rejectApplication(id, interviewNotes);
 
     
     await auditLog(req, "REJECT", "APPLICATIONS", `Rejected application: ${id}`, {
       resourceId: id,
+      details: { notesChanged: interviewNotes !== undefined },
     });
     emitApplicationsUpdated(); // Notify clients that applications have been updated
     res.json(updated);
@@ -171,13 +173,11 @@ export const assignApplication = asyncHandler(
   async (req: Request, res: Response) => {
     const id = req.params["id"] as string;
     const { section, role } = req.body as { section: string; role: string };
-    const updated = await service.assignApplication(id, section, role);
-
-
-    await auditLog(req, "ASSIGN", "APPLICATIONS", `Assigned application: ${id}`, {
-      resourceId: id,
-      details: { section, role },
-    });
+    const updated = await service.assignApplication(id, section, role,
+      assignment => transactionAuditLog(req, 'ASSIGN', 'APPLICATIONS', 'Assigned an accepted application', {
+        resourceId: id, details: assignment,
+      }));
+    emitEditorialBoardUpdated();
     emitApplicationsUpdated(); // Notify clients that applications have been updated
     res.json(updated);
   }
@@ -188,32 +188,30 @@ export const getApplicationSettings = asyncHandler(
   async (_req: Request, res: Response) => {
     const settings = await service.getApplicationSettings();
 
-    res.json(settings);
+    res.set("Cache-Control", "no-store").json(settings);
   }
 );
 
 /** PATCH /api/applications/settings — admin only */
 export const updateApplicationSettings = asyncHandler(
   async (req: Request, res: Response) => {
-    const updated = await service.updateApplicationSettings(
-      req.body
-    );
-
-
-    await auditLog(
+    const patch = req.body as Parameters<typeof service.updateApplicationSettings>[0];
+    const audit = transactionAuditLog(
       req,
       "UPDATE",
       "APPLICATIONS",
-      updated.isOpen
+      patch.isOpen === undefined ? "Updated recruitment settings" : patch.isOpen
         ? "Opened publication applications"
         : "Closed publication applications",
       {
         details: {
-          isOpen: updated.isOpen,
-          announcement: updated.announcement,
+          ...(patch.isOpen === undefined ? {} : { isOpen: patch.isOpen }),
+          announcementChanged: patch.announcement !== undefined,
+          applicantPrivacyNoticeChanged: patch.applicantPrivacyNotice !== undefined,
         },
       }
     );
+    const updated = await service.updateApplicationSettings(patch, audit);
 
     emitApplicationSettingsUpdated(); // Notify clients that application settings have been updated
     res.json(updated);

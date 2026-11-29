@@ -55,6 +55,18 @@ describe('Applications workspace interactions', () => {
     expect(service['refresh']).toHaveBeenLastCalledWith(1, 10, 'interview_scheduled', undefined);
   });
 
+  it('saves privacy notice separately from an unsaved recruitment announcement', () => {
+    const applicantPrivacyNotice = 'Contact the publication with questions about your application.';
+    service['updateApplicationSettings'].mockReturnValue(of({ ...settings, applicantPrivacyNotice }));
+    component.onAnnouncementChange('An unsaved announcement');
+    component.privacyNoticeDraft.set(`  ${applicantPrivacyNotice}  `);
+    component.savePrivacyNotice();
+    expect(service['updateApplicationSettings']).toHaveBeenCalledWith({ applicantPrivacyNotice });
+    expect(component.applicationSettings()?.applicantPrivacyNotice).toBe(applicantPrivacyNotice);
+    expect(component.announcementDraft()).toBe('An unsaved announcement');
+    expect(component.privacyNoticeDraft()).toBeNull();
+  });
+
   it('guards concurrent review decisions and preserves an actionable error after a failed request', () => {
     const accept = new Subject<Application>();
     service['acceptApplication'].mockReturnValue(accept);

@@ -76,7 +76,13 @@ router.patch(
   controller.acceptApplication
 );
 
-router.patch("/:id/reject", validateParams(idParamSchema), controller.rejectApplication);
+router.patch(
+  "/:id/reject",
+  validateParams(idParamSchema),
+  (req, _res, next) => { req.body ??= {}; next(); },
+  validate(acceptApplicationSchema),
+  controller.rejectApplication
+);
 
 router.patch(
   "/:id/assign",

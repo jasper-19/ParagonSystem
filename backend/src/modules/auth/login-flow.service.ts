@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { AuthTokenPayload, clearAuthCookie, credentialFingerprint, getCookieSameSite, readCookie } from '../../security/auth-token';
+import { developerAuthenticatorFingerprint, developerAuthenticatorSecret } from '../../security/developer-authenticator';
 import { User } from '../users/user.types';
 import { developerEmail } from './developer-account.repository';
 import * as userService from '../users/user.service';
@@ -46,13 +47,23 @@ export async function challengeUser(challenge: challenges.LoginChallenge): Promi
   if (!challenge.user_id) throw loginError();
   const user = await userService.getUserById(challenge.user_id);
   if (!user?.isActive || user.authVersion !== challenge.data.authVersion ||
-      credentialFingerprint(user.passwordHash) !== challenge.data.credentials || !user.twoFaEnabled) throw loginError();
+      credentialFingerprint(user.passwordHash) !== challenge.data.credentials ||
+      (user.role !== 'admin' && !user.twoFaEnabled)) throw loginError();
+  if (challenge.data.factor === 'authenticator') {
+    const secret = developerAuthenticatorSecret(user.id);
+    if (user.role !== 'admin' || !await developerEmail(user.id) || !secret ||
+        challenge.data.authenticator !== developerAuthenticatorFingerprint(secret)) throw loginError();
+  } else if (user.role === 'admin' && (!user.staffId || challenge.data.factor !== 'password-email')) {
+    // Challenges issued before this policy do not prove a PARAGON password.
+    throw loginError();
+  }
   const identity = await linkedGmail(user.id);
   if (identity.subject !== challenge.data.subject || identity.email !== challenge.data.email) throw loginError();
   return user;
 }
 
 export async function deliverChallenge(challenge: challenges.LoginChallenge): Promise<void> {
+  if (challenge.data.factor === 'authenticator') throw loginError();
   await challengeUser(challenge);
   requireMailConfiguration();
   if (!await challenges.reserveDelivery(challenge.user_id!)) {
@@ -70,16 +81,17 @@ export async function deliverChallenge(challenge: challenges.LoginChallenge): Pr
 }
 
 export async function beginDbLogin(req: Request, res: Response, user: User, redirectBase?: string): Promise<'success' | 'verify'> {
-  if (!user.twoFaEnabled) {
+  if (!user.twoFaEnabled && user.role !== 'admin') {
     await clearPendingLogin(req, res);
-    await completeDbLogin(req, res, user, redirectBase ? `${redirectBase}?google=success` : undefined);
+    await completeDbLogin(req, res, user, redirectBase ? { redirectTo: `${redirectBase}?google=success` } : {});
     return 'success';
   }
-  requireMailConfiguration();
   const identity = await linkedGmail(user.id);
+  requireMailConfiguration();
   const pending = await challenges.createChallenge('email', {
     authVersion: user.authVersion, credentials: credentialFingerprint(user.passwordHash),
     email: identity.email, subject: identity.subject,
+    ...(user.role === 'admin' ? { factor: 'password-email' } : {}),
   }, user.id);
   const challenge = await challenges.getChallenge(pending.id);
   if (!challenge) throw loginError();
@@ -95,9 +107,24 @@ export async function beginDbLogin(req: Request, res: Response, user: User, redi
   return 'verify';
 }
 
+export async function beginDeveloperAuthenticator(
+  req: Request, res: Response, user: User,
+  identity: { subject: string; email: string }, redirectBase: string
+): Promise<void> {
+  const secret = developerAuthenticatorSecret(user.id);
+  if (!secret) throw loginError('Administrator authenticator enrollment is required.', 403);
+  const pending = await challenges.createChallenge('email', {
+    authVersion: user.authVersion, credentials: credentialFingerprint(user.passwordHash),
+    email: identity.email, subject: identity.subject, factor: 'authenticator',
+    authenticator: developerAuthenticatorFingerprint(secret),
+  }, user.id);
+  await setPendingLogin(req, res, pending);
+  res.redirect(303, `${redirectBase}?google=verify`);
+}
+
 export async function requireTwoFaChange(userId: string, payload: AuthTokenPayload | undefined, enabled: boolean): Promise<void> {
-  if (!enabled && await developerEmail(userId)) {
-    throw loginError('Email verification is required for developer accounts.', 403);
+  if (payload?.role === 'admin') {
+    throw loginError('Two-factor authentication is required for administrators.', 403);
   }
   if (!payload?.iat || Date.now() / 1000 - payload.iat > 300) {
     throw loginError('Please sign in again before changing two-factor authentication.', 403);

@@ -1,4 +1,5 @@
 import * as repository from "./application.repository";
+import { assignApplicationToActiveBoard } from "../editorial-board/editorial-board.service";
 
 export type GetApplicationsQuery = repository.ApplicationListQuery;
 
@@ -64,13 +65,15 @@ export async function acceptApplication(id: string, interviewNotes?: string) {
 }
 
 /** Reject an application. */
-export async function rejectApplication(id: string) {
-  return repository.rejectApplication(id);
+export async function rejectApplication(id: string, interviewNotes?: string) {
+  return repository.rejectApplication(id, interviewNotes);
 }
 
 /** Assign an accepted applicant to a publication section and role. */
-export async function assignApplication(id: string, section: string, role: string) {
-  return repository.assignApplication(id, section, role);
+export async function assignApplication(id: string, section: string, role: string,
+  audit?: Parameters<typeof assignApplicationToActiveBoard>[1]) {
+  const result = await assignApplicationToActiveBoard({ applicationId: id, section, role }, audit);
+  return result.application;
 }
 
 /** Permanently delete an application by ID. */
@@ -85,9 +88,14 @@ export async function getApplicationSettings() {
 
 /** Update the application settings. */
 export async function updateApplicationSettings(
-  input: repository.UpdateApplicationSettingsInput
+  input: repository.UpdateApplicationSettingsInput,
+  audit?: Parameters<typeof repository.updateApplicationSettings>[1]
 ) {
   const patch: repository.UpdateApplicationSettingsInput = {};
+
+  if (typeof input.applicantPrivacyNotice === "string") {
+    patch.applicantPrivacyNotice = input.applicantPrivacyNotice.trim();
+  }
 
   if (typeof input.isOpen === "boolean") {
     patch.isOpen = input.isOpen;
@@ -113,5 +121,5 @@ export async function updateApplicationSettings(
     patch.announcement = announcement;
   }
 
-  return repository.updateApplicationSettings(patch);
+  return repository.updateApplicationSettings(patch, audit);
 }

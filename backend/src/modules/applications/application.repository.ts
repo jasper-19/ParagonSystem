@@ -1,22 +1,26 @@
 import db from "../../config/db";
 import { applicationListQuerySchema } from "./application.schema";
+import type { transactionAuditLog } from '../activity-logs/activity-log.audit';
 
 type ApplicationSettingsRow = {
   id: number;
   is_open: boolean;
   announcement: string;
+  applicant_privacy_notice: string;
   updated_at: string;
 };
 
 export type ApplicationSettings = {
   isOpen: boolean;
   announcement: string;
+  applicantPrivacyNotice: string;
   updatedAt: string;
 };
 
 export type UpdateApplicationSettingsInput = {
   isOpen?: boolean;
   announcement?: string;
+  applicantPrivacyNotice?: string;
 };
 
 function mapSettingsRow(
@@ -25,6 +29,7 @@ function mapSettingsRow(
   return {
     isOpen: row.is_open,
     announcement: row.announcement,
+    applicantPrivacyNotice: row.applicant_privacy_notice,
     updatedAt: row.updated_at,
   };
 }
@@ -146,7 +151,7 @@ export async function findAll(input: ApplicationListQuery = {}) {
         created_at
       FROM applications
       ${whereSql}
-      ORDER BY ${sortColumn} ${order}
+      ORDER BY ${sortColumn} ${order}, id ${order}
       LIMIT $${values.length + 1}
       OFFSET $${values.length + 2}
       `,
@@ -185,14 +190,27 @@ export async function create(data: unknown) {
 
   try {
     await client.query("BEGIN");
-    const settings = await client.query<Pick<ApplicationSettingsRow, "is_open" | "announcement">>(
-      "SELECT is_open, announcement FROM application_settings WHERE id = 1 FOR SHARE"
+    const settings = await client.query<Pick<ApplicationSettingsRow, "is_open" | "announcement" | "applicant_privacy_notice">>(
+      "SELECT is_open, announcement, applicant_privacy_notice FROM application_settings WHERE id = 1 FOR SHARE"
     );
     if (!settings.rows[0]?.is_open) {
       throw Object.assign(
         new Error(settings.rows[0]?.announcement || "Applications are currently closed."),
         { statusCode: 403 }
       );
+    }
+
+    if (!settings.rows[0].applicant_privacy_notice?.trim()) {
+      throw Object.assign(new Error("The applicant privacy notice is unavailable"), { statusCode: 503 });
+    }
+
+    const program = await client.query(
+      `SELECT 1 FROM programs p JOIN colleges c ON c.id = p.college_id
+       WHERE p.id = $1 AND c.id = $2 AND p.is_active AND c.is_active FOR SHARE OF p, c`,
+      [d.programId, d.collegeId]
+    );
+    if (!program.rows.length) {
+      throw Object.assign(new Error("Select an active program for the selected college"), { statusCode: 400 });
     }
 
     const result = await client.query(
@@ -304,33 +322,13 @@ export async function acceptApplication(id: string, interviewNotes?: string) {
   return transition(id, "accepted", undefined, interviewNotes);
 }
 
-export async function rejectApplication(id: string) {
-  return transition(id, "rejected");
+export async function rejectApplication(id: string, interviewNotes?: string) {
+  return transition(id, "rejected", undefined, interviewNotes);
 }
 
 export async function remove(id: string) {
   const result = await db.query("DELETE FROM applications WHERE id = $1 RETURNING id", [id]);
   if (!result.rows.length) throw Object.assign(new Error("Application not found"), { statusCode: 404 });
-}
-
-export async function assignApplication(id: string, section: string, role: string) {
-  const client = await db.connect();
-  try {
-    await client.query("BEGIN");
-    const current = await client.query("SELECT status FROM applications WHERE id = $1 FOR UPDATE", [id]);
-    if (!current.rows[0]) throw Object.assign(new Error("Application not found"), { statusCode: 404 });
-    if (current.rows[0].status !== "accepted") {
-      throw Object.assign(new Error("Only accepted applications can be assigned"), { statusCode: 409 });
-    }
-    const updated = await client.query(
-      `UPDATE applications SET assigned = true, assigned_section = $2, assigned_role = $3
-       WHERE id = $1 RETURNING *`, [id, section, role]);
-    await client.query("COMMIT");
-    return mapRow(updated.rows[0]);
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally { client.release(); }
 }
 
 export async function addInterviewNotes(id: string, notes: string) {
@@ -352,7 +350,7 @@ export async function getDashboardSummary() {
     `),
 
     db.query(`
-      SELECT *
+      SELECT id, full_name, selected_positions, position_id, sub_role, status, created_at
       FROM applications
       ORDER BY created_at DESC
       LIMIT 5
@@ -364,7 +362,15 @@ export async function getDashboardSummary() {
     pending: Number(totals.rows[0].pending),
     accepted: Number(totals.rows[0].accepted),
     rejected: Number(totals.rows[0].rejected),
-    recent: recent.rows.map(mapRow),
+    recent: recent.rows.map(row => ({
+      id: String(row.id),
+      fullName: row.full_name,
+      selectedPositions: row.selected_positions ?? [],
+      positionId: row.position_id ?? undefined,
+      subRole: row.sub_role ?? undefined,
+      status: row.status,
+      createdAt: row.created_at,
+    })),
   };
 }
 
@@ -391,6 +397,7 @@ export async function findApplicationSettings(): Promise<ApplicationSettings> {
        id,
        is_open,
        announcement,
+       applicant_privacy_notice,
        updated_at
      FROM application_settings
      WHERE id = 1`
@@ -417,6 +424,7 @@ export async function findApplicationSettings(): Promise<ApplicationSettings> {
        id,
        is_open,
        announcement,
+       applicant_privacy_notice,
        updated_at`
   );
 
@@ -426,7 +434,8 @@ export async function findApplicationSettings(): Promise<ApplicationSettings> {
 }
 
 export async function updateApplicationSettings(
-  input: UpdateApplicationSettingsInput
+  input: UpdateApplicationSettingsInput,
+  audit?: ReturnType<typeof transactionAuditLog>
 ): Promise<ApplicationSettings> {
   const setClauses: string[] = [];
   const values: unknown[] = [];
@@ -441,32 +450,37 @@ export async function updateApplicationSettings(
     setClauses.push(`announcement = $${values.length}`);
   }
 
+  if (typeof input.applicantPrivacyNotice === "string") {
+    values.push(input.applicantPrivacyNotice.trim());
+    setClauses.push(`applicant_privacy_notice = $${values.length}`);
+  }
+
   if (setClauses.length === 0) {
     return findApplicationSettings();
   }
 
-  const result = await db.query(
-    `UPDATE application_settings
-     SET
-       ${setClauses.join(", ")},
-       updated_at = NOW()
-     WHERE id = 1
-     RETURNING
-       id,
-       is_open,
-       announcement,
-       updated_at`,
-    values
-  );
-
-  if (result.rows.length === 0) {
-    throw Object.assign(
-      new Error("Application settings not found"),
-      { statusCode: 404 }
+  const client = audit ? await db.connect() : undefined;
+  try {
+    if (client) await client.query('BEGIN');
+    const result = await (client ?? db).query(
+      `UPDATE application_settings
+       SET ${setClauses.join(", ")}, updated_at = NOW()
+       WHERE id = 1
+       RETURNING id, is_open, announcement, applicant_privacy_notice, updated_at`,
+      values
     );
-  }
+    if (result.rows.length === 0) {
+      throw Object.assign(new Error("Application settings not found"), { statusCode: 404 });
+    }
 
-  return mapSettingsRow(
-    result.rows[0] as ApplicationSettingsRow
-  );
+    const afterCommit = client && audit ? await audit(client) : undefined;
+    if (client) await client.query('COMMIT');
+    void afterCommit?.();
+    return mapSettingsRow(result.rows[0] as ApplicationSettingsRow);
+  } catch (error) {
+    if (client) await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client?.release();
+  }
 }

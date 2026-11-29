@@ -4,6 +4,7 @@ import { storageService } from "../storage/storage.factory";
 import {
   claimNextStorageCleanupJob,
   completeStorageCleanupJob,
+  deferReferencedStorageCleanupJob,
   failStorageCleanupJob,
   removeUnreferencedStorageObject,
 } from "../storage/storage-cleanup.repository";
@@ -39,9 +40,13 @@ async function main(): Promise<void> {
     try {
       const removed = await removeUnreferencedStorageObject(job.storagePath,
         () => storageService.remove([job.storagePath]));
-      await completeStorageCleanupJob(job.id);
-      if (removed) completed += 1;
-      else protectedReferences += 1;
+      if (removed) {
+        await completeStorageCleanupJob(job.id);
+        completed += 1;
+      } else {
+        await deferReferencedStorageCleanupJob(job.id);
+        protectedReferences += 1;
+      }
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Unknown storage error";

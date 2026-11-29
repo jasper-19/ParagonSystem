@@ -18,10 +18,26 @@
           <h1
             id="admin-login-title"
           >
-            {{ verificationPage ? 'Verify your email' : googleLinkStep() ? 'Link your Google account' : 'Welcome home' }}
+            @if (verificationPage) {
+              {{ emailStep() ? 'Verify your email' : 'Verify your sign-in' }}
+            } @else if (googleConfirmStep()) {
+              Confirm your PARAGON credentials
+            } @else {
+              {{ googleLinkStep() ? 'Link your Google account' : 'Welcome home' }}
+            }
           </h1>
           <p>
-            {{ verificationPage ? (emailStep() ? 'Enter the six-digit code sent to ' + maskedEmail() + '.' : '') : googleLinkStep() ? 'Confirm your PARAGON username and password. Your registered staff Gmail must match ' + maskedEmail() + '.' : 'Please enter your details.' }}
+            @if (emailStep()) {
+              Enter the six-digit code sent to {{ maskedEmail() }}.
+            } @else if (factor() === 'authenticator') {
+              Enter the six-digit code from your authenticator app.
+            } @else if (googleConfirmStep()) {
+              Enter the PARAGON username and password for your linked account.
+            } @else if (googleLinkStep()) {
+              Confirm your PARAGON username and password. Your registered staff Gmail must match {{ maskedEmail() }}.
+            } @else if (!verificationPage) {
+              Please enter your details.
+            }
           </p>
         </div>
       </header>
@@ -201,14 +217,14 @@
             *ngIf="loading()"
             aria-hidden="true"
           ></span>
-          <span>{{ loading() ? 'Signing in…' : googleLinkStep() ? 'Link Google and sign in' : 'Login' }}</span>
+          <span>{{ loading() ? 'Signing in…' : googleLinkStep() ? 'Link Google and sign in' : googleConfirmStep() ? 'Continue' : 'Login' }}</span>
         </button>
 
-        <button *ngIf="googleLinkStep()" type="button" class="login-secondary" (click)="backToLogin()" [disabled]="loading()">Back to login</button>
+        <button *ngIf="googleLinkStep() || googleConfirmStep()" type="button" class="login-secondary" (click)="backToLogin()" [disabled]="loading()">Back to login</button>
 
-        <div *ngIf="!googleLinkStep()" class="login-divider"><span>Or continue with</span></div>
+        <div *ngIf="!googleLinkStep() && !googleConfirmStep()" class="login-divider"><span>Or continue with</span></div>
 
-        <div *ngIf="!googleLinkStep()" class="login-social">
+        <div *ngIf="!googleLinkStep() && !googleConfirmStep()" class="login-social">
           <button
             type="button"
             aria-label="Continue with Google"
@@ -227,12 +243,12 @@
         </div>
       </form>
 
-      @if (verificationPage && !emailStep()) {
+      @if (verificationPage && !codeStep()) {
         @if (loading()) { <p class="login-notice" role="status">Loading your verification request?</p> }
         @if (error()) { <p class="login-server-error" role="alert">{{ error() }}</p> }
         <a class="login-secondary otp-back" routerLink="/admin/login" [queryParams]="{ returnUrl: routeReturnUrl }">Back to login</a>
       }
-      <form *ngIf="emailStep()" [formGroup]="codeForm" (ngSubmit)="verifyCode()" [attr.aria-busy]="loading()" novalidate>
+      <form *ngIf="codeStep()" [formGroup]="codeForm" (ngSubmit)="verifyCode()" [attr.aria-busy]="loading()" novalidate>
         <div>
           <label for="admin-email-code" class="field-label">Verification code</label>
           <div class="otp-entry">
@@ -248,13 +264,15 @@
               }
             </div>
           </div>
-          <p id="admin-code-help" class="login-notice">Codes expire after five minutes and can be used once.</p>
-          <p *ngIf="codeForm.controls.code.touched && codeForm.controls.code.invalid" class="login-field-error" role="alert">Enter the six-digit code from your email.</p>
+          <p id="admin-code-help" class="login-notice">
+            {{ emailStep() ? 'Codes expire after five minutes and can be used once.' : 'Use the current code shown in your authenticator app.' }}
+          </p>
+          <p *ngIf="codeForm.controls.code.touched && codeForm.controls.code.invalid" class="login-field-error" role="alert">Enter all six digits of the verification code.</p>
         </div>
         <p *ngIf="error()" class="login-server-error" role="alert">{{ error() }}</p>
         <p *ngIf="message()" class="login-notice" role="status">{{ message() }}</p>
         <button type="submit" class="login-submit" [disabled]="loading()">{{ loading() ? 'Please wait…' : 'Verify and sign in' }}</button>
-        <button type="button" class="login-secondary" (click)="resendCode()" [disabled]="loading() || resendSeconds() > 0">
+        <button *ngIf="emailStep()" type="button" class="login-secondary" (click)="resendCode()" [disabled]="loading() || resendSeconds() > 0">
           {{ resendSeconds() > 0 ? 'Resend code in ' + resendSeconds() + 's' : 'Resend code' }}
         </button>
         <button type="button" class="login-secondary" (click)="backToLogin()" [disabled]="loading()">Back to login</button>

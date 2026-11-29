@@ -3,6 +3,7 @@
 // Run: node --import tsx src/scripts/verify-special-issue-reader.mjs --build=... --pdf=...
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { copyFile, mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -46,7 +47,8 @@ async function main() {
     next();
   }, localUploadsMiddleware(fixtureRoot));
   app.use(express.static(build));
-  app.use((_req, res) => res.sendFile('index.html', { root: build }));
+  const appShell = existsSync(path.join(build, 'index.csr.html')) ? 'index.csr.html' : 'index.html';
+  app.use((_req, res) => res.sendFile(appShell, { root: build }));
   const server = app.listen(0, '127.0.0.1');
   await new Promise(resolve => server.once('listening', resolve));
   const origin = `http://127.0.0.1:${server.address().port}`;
@@ -125,6 +127,19 @@ async function main() {
       await waitFor(() => evaluate(`document.querySelector('.reader__page-status')?.textContent.includes('2') && !!document.querySelector('.reader__book img[data-page="2"]')?.naturalWidth`));
       const screenshot = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
       await writeFile(path.join(output, `${viewport.name}.png`), Buffer.from(screenshot.data, 'base64'));
+
+      if (!baseline) {
+        await evaluate(`document.querySelector('.reader__view-control button').click()`);
+        await waitFor(() => evaluate(`!!document.querySelector('#publication-page-text')`));
+        await evaluate(`(() => { const input = document.querySelector('[aria-label="Go to page"]'); input.value = '2'; input.dispatchEvent(new Event('change')); })()`);
+        await waitFor(() => evaluate(`document.querySelector('#publication-page-text')?.textContent.trim() === 'Page 2 text' && !!document.querySelector('.reader__page-text')?.textContent.trim()`));
+        const prefix = await evaluate(`document.querySelector('.reader__page-text').textContent.trim().replace(/\\s+/g, ' ').slice(0, 20)`);
+        const { nodes } = await send('Accessibility.getFullAXTree');
+        assert.ok(nodes.some(node => !node.ignored && node.role?.value === 'heading' && node.name?.value === 'Page 2 text'),
+          `${viewport.name}: accessible text heading missing`);
+        assert.ok(nodes.some(node => !node.ignored && node.role?.value === 'StaticText' &&
+          node.name?.value?.replace(/\s+/g, ' ').includes(prefix)), `${viewport.name}: publication text absent from accessibility tree`);
+      }
       const metrics = await send('Performance.getMetrics');
       await evaluate(`document.querySelector('.reader__back').click()`);
       await waitFor(() => evaluate(`!document.querySelector('.reader__book')`));

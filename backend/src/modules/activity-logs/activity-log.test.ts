@@ -171,6 +171,31 @@ test("failure middleware records security/failed mutations once and excludes URL
   assert.doesNotMatch(JSON.stringify(sanitizedWrites), /private|bad/);
 });
 
+test("failure middleware bounds pending writes under a burst of rejections", async () => {
+  let writes = 0;
+  let releaseWrites!: () => void;
+  const pendingWrites = new Promise<void>(resolve => { releaseWrites = resolve; });
+  mock.method(db, "query", async () => {
+    writes++;
+    await pendingWrites;
+    return { rows: [] };
+  });
+  const app = express();
+  app.use("/api", auditRequestFailures);
+  app.post("/api/applications", (_req, res) => { res.sendStatus(429); });
+  await withServer(app, async base => {
+    try {
+      const responses = await Promise.all(Array.from({ length: 20 }, () =>
+        fetch(`${base}/api/applications`, { method: "POST" })
+      ));
+      assert.ok(responses.every(response => response.status === 429));
+      assert.equal(writes, 4);
+    } finally {
+      releaseWrites();
+    }
+  });
+});
+
 test("activity API is admin-only, rejects forged creation and validates filters before querying", async () => {
   const { writes, statements } = captureWrites();
   const app = express(); app.use(express.json()); app.use("/activity-logs", routes);

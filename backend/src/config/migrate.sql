@@ -1,11 +1,67 @@
--- Run this once against your paragonDb database to add all columns
--- that were introduced after the initial table creation.
---
--- Each statement uses IF NOT EXISTS / DO blocks so it is safe to
--- re-run without errors if a column already exists.
+-- Application schema and forward migrations. Run through npm run migrate
+-- so the schema and the access controls commit in the same transaction.
+
+-- Serialize provision and upgrade across concurrent migration runners.
+SELECT pg_advisory_xact_lock(hashtext('paragon_schema_migration'));
 
 -- Required for gen_random_uuid()
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+-- Baseline for tables that predate the tracked migrations.
+CREATE TABLE IF NOT EXISTS public.applications (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  full_name VARCHAR(255) NOT NULL,
+  email VARCHAR(320) NOT NULL,
+  student_id VARCHAR(50) NOT NULL,
+  college_id VARCHAR(50) NOT NULL,
+  program_id VARCHAR(50) NOT NULL,
+  selected_positions JSONB NOT NULL DEFAULT '[]',
+  position_id VARCHAR(50),
+  sub_role VARCHAR(100),
+  motivation TEXT NOT NULL,
+  portfolio_url TEXT,
+  additional_notes TEXT,
+  status VARCHAR(30) NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending', 'interview_scheduled', 'interview_completed', 'accepted', 'rejected')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.application_settings (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  is_open BOOLEAN NOT NULL DEFAULT FALSE,
+  announcement TEXT NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+ALTER TABLE public.application_settings ADD COLUMN IF NOT EXISTS applicant_privacy_notice TEXT
+  NOT NULL DEFAULT 'Recruitment applications ask for information relevant to joining the publication. Review the application form before submitting personal information. Use Contact Us to ask the publication about information you have shared.'
+  CHECK (char_length(btrim(applicant_privacy_notice)) BETWEEN 20 AND 5000);
+
+INSERT INTO public.application_settings (id, is_open, announcement)
+VALUES (1, FALSE, 'Applications are currently closed. Please wait for the next recruitment period.')
+ON CONFLICT (id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS public.articles (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title VARCHAR(255) NOT NULL,
+  slug VARCHAR(255) NOT NULL UNIQUE,
+  excerpt TEXT NOT NULL,
+  content TEXT NOT NULL,
+  image TEXT,
+  author VARCHAR(2000) NOT NULL,
+  photo_by VARCHAR(2000),
+  graphic_by VARCHAR(2000),
+  illustration_by VARCHAR(2000),
+  category VARCHAR(50) NOT NULL
+    CHECK (category IN ('News', 'Feature', 'Editorial', 'Sports', 'Column', 'DevCom', 'Literary')),
+  tags TEXT[] NOT NULL DEFAULT '{}',
+  status VARCHAR(20) NOT NULL DEFAULT 'Draft'
+    CHECK (status IN ('Draft', 'Published', 'Archived')),
+  featured BOOLEAN NOT NULL DEFAULT FALSE,
+  views INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  published_at TIMESTAMPTZ
+);
 
 DO $$
 BEGIN
@@ -709,6 +765,30 @@ $$;
 CREATE SCHEMA IF NOT EXISTS paragon_internal;
 REVOKE ALL ON SCHEMA paragon_internal FROM PUBLIC;
 
+-- Coordinate cleanup with every database writer, including older application
+-- versions and migration scripts. Keep optimized image variants under one key.
+CREATE OR REPLACE FUNCTION paragon_internal.lock_storage_reference()
+RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+DECLARE object_path text;
+BEGIN
+  object_path := to_jsonb(NEW) ->> TG_ARGV[0];
+  IF object_path IS NOT NULL THEN
+    PERFORM pg_advisory_xact_lock(hashtextextended(
+      regexp_replace(object_path, '/(thumbnail|medium)[.]webp$', '/large.webp'), 425013
+    ));
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS protect_storage_reference ON public.special_issues;
+CREATE TRIGGER protect_storage_reference BEFORE INSERT OR UPDATE OF pdf_storage_path ON public.special_issues
+FOR EACH ROW EXECUTE FUNCTION paragon_internal.lock_storage_reference('pdf_storage_path');
+
+DROP TRIGGER IF EXISTS protect_storage_reference ON public.media_files;
+CREATE TRIGGER protect_storage_reference BEFORE INSERT OR UPDATE OF storage_path ON public.media_files
+FOR EACH ROW EXECUTE FUNCTION paragon_internal.lock_storage_reference('storage_path');
+
 CREATE TABLE IF NOT EXISTS paragon_internal.storage_cleanup_jobs (
   id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   storage_path TEXT NOT NULL,
@@ -727,6 +807,17 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_storage_cleanup_jobs_pending_path
 CREATE INDEX IF NOT EXISTS idx_storage_cleanup_jobs_pending_created
   ON paragon_internal.storage_cleanup_jobs(created_at)
   WHERE completed_at IS NULL;
+
+-- Article credit references depend on the staff table defined above.
+CREATE TABLE IF NOT EXISTS public.article_credits (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  article_id UUID NOT NULL REFERENCES public.articles(id) ON DELETE CASCADE,
+  staff_id UUID NOT NULL REFERENCES public.staff_members(id),
+  credit_type VARCHAR(30) NOT NULL
+    CHECK (credit_type IN ('author', 'photo', 'graphic', 'illustration')),
+  credited_name VARCHAR(255) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
 -- Photo credits may name outside people or organizations. Other credit types
 -- still require a real staff reference. Existing references and names survive.
@@ -814,3 +905,27 @@ REVOKE ALL ON FUNCTION paragon_internal.track_article_seo() FROM PUBLIC;
 DROP TRIGGER IF EXISTS articles_track_seo ON public.articles;
 CREATE TRIGGER articles_track_seo BEFORE INSERT OR UPDATE ON public.articles
   FOR EACH ROW EXECUTE FUNCTION paragon_internal.track_article_seo();
+
+-- Validate the slug backfill's deferred foreign keys before the access-control
+-- migration alters the history table in this transaction.
+SET CONSTRAINTS ALL IMMEDIATE;
+
+-- Managed media checks exact public references on each read. Hash indexes
+-- accommodate historical inline images that are too large for a btree key.
+CREATE INDEX IF NOT EXISTS idx_special_issues_media_cover ON public.special_issues (md5(cover_image));
+CREATE INDEX IF NOT EXISTS idx_special_issues_media_pdf ON public.special_issues (md5(pdf_url));
+CREATE INDEX IF NOT EXISTS idx_media_files_storage_path ON public.media_files (storage_path);
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+DO $$
+DECLARE trgm_schema name;
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'public.articles'::regclass AND attname = 'image' AND NOT attisdropped) THEN
+    CREATE INDEX IF NOT EXISTS idx_articles_media_image ON public.articles (md5(image));
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_attribute WHERE attrelid = 'public.articles'::regclass AND attname = 'content' AND NOT attisdropped) THEN
+    SELECT n.nspname INTO STRICT trgm_schema FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace
+      WHERE e.extname = 'pg_trgm';
+    EXECUTE format('CREATE INDEX IF NOT EXISTS idx_articles_media_content ON public.articles USING gin (content %I.gin_trgm_ops)
+      WHERE content LIKE ''%%/api/media/%%'' OR content LIKE ''%%/storage/v1/object/public/%%''', trgm_schema);
+  END IF;
+END $$;

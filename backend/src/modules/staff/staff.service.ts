@@ -1,5 +1,6 @@
 import * as repository from "./staff.repository";
 import { emitStaffUpdated } from "../../realtime/socket.events";
+import { assignApplicationToActiveBoard } from "../editorial-board/editorial-board.service";
 
 export async function getStaffMembers() {
   return repository.findAll();
@@ -22,21 +23,23 @@ export async function getStaffMember(id: string) {
 export async function createStaffFromApplication(
   applicationId: string,
   section: string,
-  role: string
+  role: string,
+  audit?: Parameters<typeof assignApplicationToActiveBoard>[1]
 ) {
   if (!applicationId || !section || !role) {
     throw new Error("applicationId, section, and role are required");
   }
 
-  return repository.createFromApplication(applicationId, section, role);
+  const result = await assignApplicationToActiveBoard({ applicationId, section, role }, audit);
+  return result.staff;
 }
 
-export async function deleteStaffMember(id: string) {
+export async function deleteStaffMember(id: string, audit?: Parameters<typeof repository.remove>[1]) {
   if (!id) {
     throw new Error("Staff id required");
   }
 
-  const deleted = await repository.remove(id);
+  const deleted = await repository.remove(id, audit);
   if (!deleted) {
     const err = Object.assign(new Error("Staff member not found"), { statusCode: 404 });
     throw err;

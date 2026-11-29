@@ -69,6 +69,7 @@ export async function verifyCode(id: string, hash: string): Promise<LoginChallen
     SET attempts = attempts + 1,
         consumed_at = CASE WHEN code_hash = $2 AND code_expires_at > NOW() THEN NOW() ELSE NULL END
     WHERE id = $1 AND kind = 'email' AND consumed_at IS NULL
+      AND data->>'factor' IS DISTINCT FROM 'authenticator'
       AND expires_at > NOW() AND attempts < 5
     RETURNING *, (code_hash = $2 AND code_expires_at > NOW()) AS valid`, [id, hash]);
   return result.rows[0]?.valid === true ? result.rows[0] : undefined;
@@ -105,8 +106,7 @@ export async function reserveAttempt(context: string, maximum: number): Promise<
 }
 
 export async function reserveCredentialAttempt(username: string, ipAddress: string): Promise<boolean> {
-  await db.query(`DELETE FROM paragon_internal.auth_attempt_limits WHERE key IN (
-    SELECT key FROM paragon_internal.auth_attempt_limits WHERE window_at < NOW() - INTERVAL '1 day' LIMIT 100)`);
+  await clearExpiredAttemptLimits();
   const reservations = await Promise.all([
     reserveAttempt(`password-account:${username.trim().toLowerCase()}`, 10),
     reserveAttempt(`password-network:${ipAddress}`, 50),
@@ -114,10 +114,41 @@ export async function reserveCredentialAttempt(username: string, ipAddress: stri
   return reservations.every(Boolean);
 }
 
+async function clearExpiredAttemptLimits(): Promise<void> {
+  await db.query(`DELETE FROM paragon_internal.auth_attempt_limits WHERE key IN (
+    SELECT key FROM paragon_internal.auth_attempt_limits WHERE window_at < NOW() - INTERVAL '1 day' LIMIT 100)`);
+}
+
+export async function attemptAuthenticator(id: string): Promise<LoginChallenge | undefined> {
+  const result = await db.query(`UPDATE paragon_internal.login_challenges SET attempts = attempts + 1
+    WHERE id = $1 AND kind = 'email' AND data->>'factor' = 'authenticator'
+      AND consumed_at IS NULL AND expires_at > NOW() AND attempts < 5
+    RETURNING *`, [id]);
+  return result.rows[0];
+}
+
+export async function consumeAuthenticator(id: string, step: number): Promise<boolean> {
+  await clearExpiredAttemptLimits();
+  // Use a unique key for each account and counter so the same code cannot
+  // complete two pending sign-ins, even on separate API instances.
+  const result = await db.query(`WITH consumed AS (
+    UPDATE paragon_internal.login_challenges SET consumed_at = NOW()
+    WHERE id = $1 AND kind = 'email' AND data->>'factor' = 'authenticator'
+      AND consumed_at IS NULL AND expires_at > NOW()
+    RETURNING user_id
+  )
+  INSERT INTO paragon_internal.auth_attempt_limits (key, window_at, attempts)
+    SELECT encode(sha256(convert_to('totp:' || user_id::text || ':' || $2::text, 'UTF8')), 'hex'), NOW(), 1
+    FROM consumed
+    ON CONFLICT DO NOTHING RETURNING key`, [id, String(step)]);
+  return Boolean(result.rowCount);
+}
+
 export async function setEmailCode(id: string, hash: string): Promise<number | undefined> {
   const result = await db.query<{ code_expires_at: Date }>(`UPDATE paragon_internal.login_challenges
     SET code_hash = $2, code_expires_at = LEAST(expires_at, NOW() + INTERVAL '5 minutes')
-    WHERE id = $1 AND kind = 'email' AND consumed_at IS NULL AND attempts < 5 AND expires_at > NOW()
+    WHERE id = $1 AND kind = 'email' AND data->>'factor' IS DISTINCT FROM 'authenticator'
+      AND consumed_at IS NULL AND attempts < 5 AND expires_at > NOW()
     RETURNING code_expires_at`, [id, hash]);
   return result.rows[0]?.code_expires_at.getTime();
 }

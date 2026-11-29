@@ -24,6 +24,8 @@ import { Subscription } from "rxjs";
 import { ownPageFlipAnimation } from "./page-flip-lifecycle";
 import { PdfRenderQueue } from "./pdf-render-queue";
 
+type PageText = Awaited<ReturnType<pdfjsLib.PDFPageProxy['getTextContent']>>;
+
 @Component({
   selector: 'app-special-issues-reader',
   standalone: true,
@@ -61,6 +63,14 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
   pdfDoc: pdfjsLib.PDFDocumentProxy | null = null;
   currentPage = 1;
   totalPages = 0;
+  textView = false;
+  textPage = 1;
+  pageText = '';
+  pageTextLanguage: string | null = null;
+  textLoading = false;
+  textError = false;
+  private textRequest = 0;
+  private textReader?: ReadableStreamDefaultReader<PageText>;
 
   // Layout
   isSpreadMode = true;
@@ -73,6 +83,7 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
   private viewReady = false;
   private resizeTimeout?: ReturnType<typeof setTimeout>;
   errorMessage = '';
+  visualRenderError = '';
   errorStatus = 500;
   reloadPublication(): void { window.location.reload(); }
   private destroyed = false;
@@ -117,6 +128,7 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
             this.seo.setIssue(issue);
             if (!this.isBrowser) return;
             const pdfjsLib = await import('pdfjs-dist/legacy/build/pdf.mjs');
+            if (this.destroyed) return;
             if (!this.issue?.pdfUrl) throw new Error('PDF unavailable');
 
             // Set PDF.js worker
@@ -172,6 +184,7 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.destroyed = true;
     this.initialization++;
+    this.cancelTextRequest();
     clearTimeout(this.resizeTimeout);
     this.loadSubscription?.unsubscribe();
     this.destroyFlipbook();
@@ -194,10 +207,15 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
    * Try to render the initial page(s) if ready
    */
   private async tryInitialRender(): Promise<void> {
-    if (this.viewReady && this.pdfDoc && !this.destroyed) {
+    if (this.viewReady && this.pdfDoc && !this.destroyed && !this.textView) {
       const initialization = this.initialization + 1;
       try { await this.initFlipbook(); }
-      catch { if (!this.destroyed && initialization === this.initialization) this.errorMessage = 'Unable to render this PDF. Please reload the publication.'; }
+      catch {
+        if (this.destroyed || initialization !== this.initialization) return;
+        this.visualRenderError = 'Unable to render this PDF.';
+        this.destroyFlipbook();
+        this.cdr.markForCheck();
+      }
     }
   }
 
@@ -235,7 +253,7 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private async initFlipbook(): Promise<void> {
-    if (!this.pdfDoc || this.destroyed) return;
+    if (!this.pdfDoc || this.destroyed || this.textView) return;
     const initialization = ++this.initialization;
     if (!this.viewReady) return;
     if (typeof document === 'undefined') return;
@@ -258,6 +276,7 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
 
     if (this.destroyed || initialization !== this.initialization) return;
     this.flipbookAvailable = true;
+    this.visualRenderError = '';
     this.destroyFlipbook();
 
     // Compute page size based on the first PDF page aspect ratio and container space.
@@ -352,7 +371,8 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
             }
             void this.renderVisibleAndPrefetch(pageNumber).catch(() => {
               if (!this.destroyed && generation === this.generation) {
-                this.errorMessage = 'Unable to render this page. Please reload the publication.';
+                this.visualRenderError = 'Unable to render this page.';
+                this.destroyFlipbook();
                 this.cdr.markForCheck();
               }
             });
@@ -481,6 +501,10 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
   }
 
   nextPage() {
+    if (this.textView) {
+      this.jumpToPage(this.textPage + 1);
+      return;
+    }
     if (this.pageFlip?.flipNext) {
       try {
         this.pageFlip.flipNext();
@@ -491,6 +515,10 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
   }
 
   prevPage() {
+    if (this.textView) {
+      this.jumpToPage(this.textPage - 1);
+      return;
+    }
     if (this.pageFlip?.flipPrev) {
       try {
         this.pageFlip.flipPrev();
@@ -503,6 +531,13 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
   jumpToPage(value: number) {
     const page = Number(value);
     if (!Number.isInteger(page) || page < 1 || page > this.totalPages) return;
+    if (this.textView) {
+      if (page !== this.textPage) {
+        this.textPage = page;
+        void this.loadPageText();
+      }
+      return;
+    }
 
     if (this.pageFlip?.flip) {
       try {
@@ -514,16 +549,101 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
     void this.initFlipbook();
   }
 
+  toggleTextView(): void {
+    if (!this.pdfDoc || this.isLoading || this.errorMessage || this.destroyed) return;
+    this.textView = !this.textView;
+
+    if (this.textView) {
+      this.textPage = this.currentPage;
+      this.initialization++;
+      this.destroyFlipbook();
+      void this.loadPageText();
+      return;
+    }
+
+    this.cancelTextRequest();
+    this.pageText = '';
+    this.pageTextLanguage = null;
+    this.textLoading = false;
+    this.updateLayoutMode();
+    this.currentPage = this.isSpreadMode && this.textPage > 1 && this.textPage % 2 !== 0
+      ? this.textPage - 1
+      : this.textPage;
+    // The stage must be visible when the flipbook measures its available space.
+    this.cdr.detectChanges();
+    void this.tryInitialRender();
+  }
+
+  private cancelTextRequest(): void {
+    this.textRequest++;
+    const reader = this.textReader;
+    this.textReader = undefined;
+    void reader?.cancel().catch(() => {});
+  }
+
+  async loadPageText(): Promise<void> {
+    if (!this.textView || !this.pdfDoc || this.destroyed) return;
+    this.cancelTextRequest();
+    const request = this.textRequest;
+    this.pageText = '';
+    this.pageTextLanguage = null;
+    this.textLoading = true;
+    this.textError = false;
+    let reader: ReadableStreamDefaultReader<PageText> | undefined;
+
+    try {
+      const page = await this.pdfDoc.getPage(this.textPage);
+      if (request !== this.textRequest) return;
+      reader = this.textReader = page.streamTextContent().getReader();
+      const text: string[] = [];
+      let language: string | null = null;
+      while (request === this.textRequest) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        language ||= value.lang;
+        for (const item of value.items) {
+          if ('str' in item) {
+            text.push(item.str);
+            if (item.hasEOL) text.push('\n');
+          }
+        }
+      }
+      if (request === this.textRequest) {
+        this.pageText = text.join('').trim();
+        this.pageTextLanguage = language;
+      }
+    } catch {
+      if (request === this.textRequest) this.textError = true;
+    } finally {
+      reader?.releaseLock();
+      if (request === this.textRequest) {
+        this.textReader = undefined;
+        this.textLoading = false;
+        this.cdr.markForCheck();
+      }
+    }
+  }
+
+  get activePage(): number {
+    return this.textView ? this.textPage : this.currentPage;
+  }
+
+  get navigationUnavailable(): boolean {
+    return this.isLoading || !!this.errorMessage || (!this.textView && (!this.flipbookAvailable || !!this.visualRenderError));
+  }
+
   /**
    * Whether the next page is available
    */
   get canGoNext() {
+    if (this.textView) return this.textPage < this.totalPages;
     return !this.isLoading && (this.isSpreadMode && this.currentPage > 1 ? this.currentPage + 1 < this.totalPages : this.currentPage < this.totalPages);
   }
 
   //Spread Indicator
    get pageLabel(): string {
     if (!this.totalPages) return  '-';
+    if (this.textView) return `${this.textPage} / ${this.totalPages}`;
 
     if (!this.isSpreadMode || this.currentPage === 1) {
       return  `${this.currentPage} / ${this.totalPages}`
@@ -543,7 +663,7 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
    * Whether the previous page is available
    */
   get canGoPrev() {
-    return this.currentPage > 1;
+    return this.activePage > 1;
   }
 
   /**
@@ -564,7 +684,7 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
    */
   @HostListener('window:keydown', ['$event'])
   onKeyDown(event: KeyboardEvent) {
-    if (this.isLoading || this.errorMessage || !this.flipbookAvailable || (event.target instanceof HTMLElement && (event.target.isContentEditable || !!event.target.closest('input, textarea, select, button, a')))) return;
+    if (this.textView || this.navigationUnavailable || (event.target instanceof HTMLElement && (event.target.isContentEditable || !!event.target.closest('input, textarea, select, button, a')))) return;
     if (event.key === 'ArrowRight' && this.canGoNext) {
       event.preventDefault();
       this.nextPage();

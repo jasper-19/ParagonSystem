@@ -1,5 +1,7 @@
 import sharp from 'sharp';
 import * as mediaRepository from '../media/media.repository';
+import { isManagedMediaObject, managedMediaObjectFromUrl, mediaDeliveryMode, rewriteManagedMediaUrl } from '../../storage/publication-media-path';
+import { readPublicationMedia } from '../../storage/publication-media-storage';
 
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_PIXELS = 40_000_000;
@@ -88,6 +90,11 @@ export function createImagePreviewInspector({ fetcher = fetch, now = Date.now } 
 }
 
 const inspectImage = createImagePreviewInspector();
+const inspectProtectedImage = createImagePreviewInspector({ fetcher: async (input, init) => {
+  const path = managedMediaObjectFromUrl(String(input));
+  if (!path || !isManagedMediaObject(path)) throw new Error('Invalid managed media URL');
+  return readPublicationMedia(path, { head: false, signal: init?.signal ?? AbortSignal.timeout(2000) });
+} });
 
 /** Resolve publication media only after the article's published-only lookup. */
 export async function getArticleImagePreview(image: string | null | undefined,
@@ -96,14 +103,17 @@ export async function getArticleImagePreview(image: string | null | undefined,
     storageBase: process.env.SUPABASE_URL ?? '',
     bucket: process.env.SUPABASE_STORAGE_BUCKET || 'paragon-media',
   }, lookup: (id: string) => Promise<ManagedMedia | null> = mediaRepository.findById,
-  inspect = inspectImage): Promise<ImageInfo | null> {
+  inspect = mediaDeliveryMode() === 'legacy' ? inspectImage : inspectProtectedImage): Promise<ImageInfo | null> {
   try {
     if (!image || !/^[a-zA-Z0-9_-]+$/.test(config.bucket)) return null;
     const storage = safeUrl(config.storageBase);
     const candidate = safeUrl(image);
     if (!storage || storage.pathname !== '/' || !candidate) return null;
     const root = new URL(`/storage/v1/object/public/${config.bucket}/`, storage);
-    if (isPublicImage(candidate, root)) return await inspect(candidate.href, root.href);
+    if (isPublicImage(candidate, root)) {
+      const result = await inspect(candidate.href, root.href);
+      return result && { ...result, image: rewriteManagedMediaUrl(result.image) };
+    }
     const api = safeUrl(config.apiBase);
     const id = candidate.pathname.match(/^\/api\/media\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\/file$/i)?.[1];
     if (!api || candidate.origin !== api.origin || !id) return null;
@@ -111,6 +121,7 @@ export async function getArticleImagePreview(image: string | null | undefined,
     if (!media || media.fileType !== 'image' || !isMediaPath(media.filePath)) return null;
     const source = new URL(media.filePath, root);
     if (!isPublicImage(source, root)) return null;
-    return await inspect(source.href, root.href, media.updatedAt ?? '');
+    const result = await inspect(source.href, root.href, media.updatedAt ?? '');
+    return result && { ...result, image: rewriteManagedMediaUrl(result.image) };
   } catch { return null; }
 }

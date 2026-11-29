@@ -404,7 +404,8 @@ export async function updateUser(
     staffId: string | null;
     twoFaEnabled: boolean;
     isActive: boolean;
-  }>
+  }>,
+  audit?: (client: Pick<import('pg').PoolClient, 'query'>) => Promise<() => Promise<void>>
 ): Promise<User | undefined> {
   const sets: string[] = [];
   const values: any[] = [];
@@ -468,7 +469,9 @@ export async function updateUser(
       values
     );
 
+    const afterCommit = result.rows[0] ? await audit?.(client) : undefined;
     await client.query("COMMIT");
+    void afterCommit?.();
     return result.rows[0] ? mapRow(result.rows[0]) : undefined;
   } catch (error) {
     await client.query("ROLLBACK");
@@ -480,4 +483,53 @@ export async function updateUser(
 
 export async function setLastLogin(id: string): Promise<void> {
   await db.query(`UPDATE users SET last_login_at = NOW(), updated_at = NOW() WHERE id = $1`, [id]);
+}
+
+export async function changePasswordForSession(input: {
+  userId: string;
+  sessionId: string;
+  authVersion: string;
+  currentPasswordHash: string;
+  newPasswordHash: string;
+  audit?: (client: Pick<import('pg').PoolClient, 'query'>) => Promise<() => Promise<void>>;
+}): Promise<boolean> {
+  const { userId, sessionId, authVersion, currentPasswordHash, newPasswordHash, audit } = input;
+  const client = await db.connect();
+  try {
+    await client.query("BEGIN");
+    // Match the lock order used by administrative changes that revoke sessions.
+    const account = await client.query(
+      `SELECT id FROM users
+       WHERE id = $1 AND is_active AND developer_email IS NULL
+         AND auth_version = $2::bigint AND password_hash = $3
+       FOR UPDATE`,
+      [userId, authVersion, currentPasswordHash]
+    );
+    const session = account.rowCount && (await client.query(
+      `SELECT id FROM user_sessions
+       WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL
+         AND COALESCE(last_active_at, created_at) >= clock_timestamp() - INTERVAL '8 hours'
+       FOR UPDATE`,
+      [sessionId, userId]
+    )).rowCount;
+    if (!session) {
+      await client.query("ROLLBACK");
+      return false;
+    }
+    await client.query("UPDATE users SET password_hash = $2, updated_at = NOW() WHERE id = $1", [
+      userId, newPasswordHash,
+    ]);
+    await client.query("UPDATE user_sessions SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL", [
+      userId,
+    ]);
+    const afterCommit = await audit?.(client);
+    await client.query("COMMIT");
+    void afterCommit?.();
+    return true;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }

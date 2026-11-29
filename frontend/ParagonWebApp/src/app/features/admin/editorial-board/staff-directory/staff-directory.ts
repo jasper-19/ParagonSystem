@@ -2,12 +2,13 @@ import { PageLoaderComponent } from '../../../../shared/components/page-loader/p
 import { Component, inject, OnInit, signal, AfterViewInit, ElementRef, HostListener, OnDestroy, ViewChild  } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
-import { combineLatest, map, switchMap, finalize, Subscription } from 'rxjs';
+import { combineLatest, map, of, switchMap, finalize, Subscription } from 'rxjs';
 import { ViewMemberInfoModalComponent } from '../../../../shared/components/view-member-info-modal/view-member-info-modal';
 import { ConfirmationModal } from '../../../../shared/components/confirmation-modal/confirmation-modal';
 import { ApplicationService } from '../../../../core/services/application.service';
 import { EditorialBoardService } from '../../../../core/services/editorial-board.service';
 import { StaffService } from '../../../../core/services/staff.service';
+import { SocketService } from '../../../../core/services/socket.service';
 import { CollegeService } from '../../../join/services/college.service';
 import { College, Program } from '../../../join/models/college.model';
 import { Application } from '../../../../models/application.model';
@@ -73,6 +74,7 @@ export class StaffDirectoryComponent implements OnInit, AfterViewInit, OnDestroy
   private applicationService = inject(ApplicationService);
   private editorialBoardService = inject(EditorialBoardService);
   private staffService = inject(StaffService);
+  private readonly socketService = inject(SocketService);
   private collegeService = inject(CollegeService);
   private fb = inject(FormBuilder);
 
@@ -82,10 +84,12 @@ export class StaffDirectoryComponent implements OnInit, AfterViewInit, OnDestroy
   private allBoardsSubscription?: Subscription;
 
   private boardSubscription?: Subscription;
+  private assignmentCandidatesRequest?: Subscription;
+  private stopApplicationUpdates?: () => void;
+  private stopBoardUpdates?: () => void;
 
   colleges = signal<College[]>([]);
 
-  applications$ = this.applicationService.applications$;
   board$ = this.editorialBoardService.board$;
   boardLoaded$ = this.editorialBoardService.boardLoaded$;
   hasActiveBoard$ = this.editorialBoardService.hasActiveBoard$;
@@ -119,16 +123,11 @@ export class StaffDirectoryComponent implements OnInit, AfterViewInit, OnDestroy
     })
   );
 
-  readonly awaitingAssignment$ =
-    this.applications$.pipe(
-      map(applications =>
-        applications.filter(
-          application =>
-            application.status === 'accepted' &&
-            !application.assigned
-        )
-      )
-    );
+  readonly awaitingAssignment = signal<Application[]>([]);
+  readonly assignmentCandidatesPage = signal(1);
+  readonly assignmentCandidatesTotalPages = signal(1);
+  readonly assignmentCandidatesLoading = signal(true);
+  readonly assignmentCandidatesError = signal<string | null>(null);
 
   readonly boardLoading = signal(true);
   readonly staffLoading = signal(true);
@@ -206,12 +205,40 @@ export class StaffDirectoryComponent implements OnInit, AfterViewInit, OnDestroy
           this.allBoards.set(boards);
         });
 
-    this.applicationService.refresh(
-      1,
-      100,
-      'accepted',
-      undefined
+    this.loadAssignmentCandidates();
+    this.stopApplicationUpdates = this.socketService.onApplicationsUpdated(
+      () => this.loadAssignmentCandidates()
     );
+    this.stopBoardUpdates = this.socketService.onEditorialBoardUpdated(
+      () => this.loadAssignmentCandidates()
+    );
+  }
+
+  loadAssignmentCandidates(page = this.assignmentCandidatesPage()): void {
+    this.assignmentCandidatesRequest?.unsubscribe();
+    this.assignmentCandidatesPage.set(page);
+    this.assignmentCandidatesLoading.set(true);
+    this.assignmentCandidatesError.set(null);
+
+    this.assignmentCandidatesRequest = this.applicationService.listAcceptedApplications(page).pipe(
+      switchMap(result => {
+        // Removing an applicant can leave the last page outside the new range.
+        if (result.page <= result.totalPages) return of(result);
+        this.assignmentCandidatesTotalPages.set(result.totalPages);
+        this.assignmentCandidatesPage.set(result.totalPages);
+        return this.applicationService.listAcceptedApplications(result.totalPages);
+      }),
+      finalize(() => this.assignmentCandidatesLoading.set(false))
+    ).subscribe({
+      next: result => {
+        this.assignmentCandidatesPage.set(result.page);
+        this.assignmentCandidatesTotalPages.set(result.totalPages);
+        this.awaitingAssignment.set(result.items.filter(application =>
+          application.status === 'accepted' && !application.assigned
+        ));
+      },
+      error: () => this.assignmentCandidatesError.set('Unable to load applicants awaiting assignment.'),
+    });
   }
 
   ngAfterViewInit(): void {
@@ -230,6 +257,10 @@ export class StaffDirectoryComponent implements OnInit, AfterViewInit, OnDestroy
 
     this.boardSubscription
       ?.unsubscribe();
+
+    this.stopApplicationUpdates?.();
+    this.stopBoardUpdates?.();
+    this.assignmentCandidatesRequest?.unsubscribe();
   }
 
   // Board Satisfied
@@ -2662,6 +2693,7 @@ export class StaffDirectoryComponent implements OnInit, AfterViewInit, OnDestroy
         next: () => {
           this.revokeAcceptanceSubmitting.set(false);
           this.closeRevokeModal();
+          this.loadAssignmentCandidates();
         },
 
         error: error => {
@@ -2870,6 +2902,7 @@ confirmRevokeMember(): void {
         next: () => {
           this.assignSubmitting.set(false);
           this.closeAssignModal();
+          this.loadAssignmentCandidates();
         },
 
         error: error => {

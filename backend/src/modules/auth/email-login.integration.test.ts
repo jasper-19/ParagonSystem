@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, mock, test } from 'node:test';
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { AddressInfo } from 'node:net';
 import express from 'express';
@@ -18,6 +18,15 @@ import { codeHash } from './email-code.service';
 import { assertGoogleEmailSchema } from '../../security/google-email-schema';
 import { linkGoogleIdentity } from './google-identity.repository';
 import { signDelivery } from './mail-relay.service';
+import { credentialFingerprint } from '../../security/auth-token';
+
+function currentAuthenticatorCode(): string {
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+  const mac = createHmac('sha1', Buffer.from('12345678901234567890')).update(counter).digest();
+  const code = (mac.readUInt32BE(mac[19]! & 15) & 0x7fff_ffff) % 1_000_000;
+  return String(code).padStart(6, '0');
+}
 
 after(async () => { mock.restoreAll(); await pool.end(); });
 
@@ -82,7 +91,7 @@ test('local PostgreSQL: Google linking, email verification, replay, limits, and 
       await client.query(rewrite(await readFile('src/config/migrate.security.sql', 'utf8')));
       await client.query('INSERT INTO staff_members (id,email,full_name) VALUES ($1,$2,$3)', [staffId, 'fixture@gmail.com', 'Fixture']);
       await client.query('INSERT INTO users (id,username,password_hash,role,staff_id) VALUES ($1,$2,$3,$4,$5)',
-        [userId, 'fixture', await bcrypt.hash(password, 12), 'admin', staffId]);
+        [userId, 'fixture', await bcrypt.hash(password, 12), 'staff', staffId]);
       // This rollback fixture uses one connection; serialize its queries. Live
       // pool requests can run on separate connections, with limits locked by SQL.
       let queued: Promise<unknown> = Promise.resolve();
@@ -100,7 +109,8 @@ test('local PostgreSQL: Google linking, email verification, replay, limits, and 
         release: () => {},
       }));
       await assertGoogleEmailSchema(pool);
-      const app = express(); app.use(express.json(), csrfProtection); app.use('/api/auth', authRouter);
+      const app = express(); app.set('trust proxy', 'loopback');
+      app.use(express.json(), csrfProtection); app.use('/api/auth', authRouter);
       app.get('/private', authenticate, (_req, res) => res.json({ ok: true }));
       app.use((err: Error & { statusCode?: number }, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
         res.status(err.statusCode || 500).json({ error: err.message });
@@ -108,9 +118,11 @@ test('local PostgreSQL: Google linking, email verification, replay, limits, and 
       server = app.listen(0, '127.0.0.1');
       await new Promise<void>(resolve => server!.once('listening', resolve));
       const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+      let fixtureIp = '192.0.2.10';
       const request = (path: string, body?: unknown, cookie = '', origin = 'http://localhost:4200') => fetch(`${base}${path}`, {
         method: body === undefined ? 'GET' : 'POST', redirect: 'manual',
-        headers: { Origin: origin, 'X-CSRF-Protection': '1', 'Content-Type': 'application/json', Cookie: cookie },
+        headers: { Origin: origin, 'X-CSRF-Protection': '1', 'Content-Type': 'application/json', Cookie: cookie,
+          'X-Forwarded-For': fixtureIp },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       const cookieOf = (response: globalThis.Response, name: string) => response.headers.getSetCookie()
@@ -250,6 +262,44 @@ test('local PostgreSQL: Google linking, email verification, replay, limits, and 
         failMail = false;
       });
 
+      await t.test('staff administrators must prove their PARAGON password and email for every sign-in', async () => {
+        await client.query('UPDATE users SET role=$2, two_fa_enabled=FALSE WHERE id=$1', [userId, 'admin']);
+        await client.query(`DELETE FROM ${internal}.auth_attempt_limits; UPDATE ${internal}.auth_email_limits SET sent_at = NOW() - INTERVAL '2 minutes'`);
+        const user = (await getUserById(userId))!;
+        const old = await challenges.createChallenge('email', {
+          authVersion: user.authVersion, credentials: credentialFingerprint(user.passwordHash),
+          email: 'fixture@gmail.com', subject: 'fixture-google-sub',
+        }, userId);
+        const oldChallenge = (await challenges.getChallenge(old.id))!;
+        await assert.rejects(() => challengeUser(oldChallenge));
+        const login = await request('/api/auth/login', { username: 'fixture', password });
+        assert.equal((await login.json() as { twoFactorRequired: boolean }).twoFactorRequired, true);
+        assert.equal(cookieOf(login, 'paragon_session'), 'paragon_session=');
+
+        const started = await request('/api/auth/google/start', {}, cookieOf(login, 'paragon_login'));
+        const authorization = new URL((await started.json() as { authorizationUrl: string }).authorizationUrl);
+        googleNonce = authorization.searchParams.get('nonce')!;
+        const callback = await request(`/api/auth/google/callback?code=fixture-code&state=${authorization.searchParams.get('state')}`,
+          undefined, cookieOf(started, 'paragon_login'));
+        const confirmation = cookieOf(callback, 'paragon_login');
+        assert.match(callback.headers.get('location')!, /google=link$/);
+        assert.equal(cookieOf(callback, 'paragon_session'), 'paragon_session=');
+        assert.equal((await (await request('/api/auth/login/challenge', undefined, confirmation)).json() as { kind: string }).kind, 'google-confirm');
+        await client.query(`DELETE FROM ${internal}.auth_email_limits WHERE user_id = $1`, [userId]);
+        const confirmed = await request('/api/auth/google/link', { username: 'fixture', password }, confirmation);
+        assert.equal(confirmed.status, 200);
+        assert.equal((await confirmed.json() as { twoFactorRequired: boolean }).twoFactorRequired, true);
+        assert.equal(cookieOf(confirmed, 'paragon_session'), 'paragon_session=');
+        const verified = await request('/api/auth/2fa/verify', { code: sentCode }, cookieOf(confirmed, 'paragon_login'));
+        assert.equal(verified.status, 200);
+        verifiedSession = cookieOf(verified, 'paragon_session');
+        assert.equal((await request('/private', undefined, verifiedSession)).status, 200);
+        const disable = await fetch(`${base}/api/auth/2fa`, { method: 'PATCH', headers: {
+          Origin: 'http://localhost:4200', 'X-CSRF-Protection': '1', 'Content-Type': 'application/json', Cookie: verifiedSession,
+        }, body: JSON.stringify({ enabled: false }) });
+        assert.equal(disable.status, 403);
+      });
+
       await t.test('staff email changes unlink Google and invalidate active tokens and pending snapshots', async () => {
         const user = (await getUserById(userId))!;
         const pending = await challenges.createChallenge('email', {
@@ -264,6 +314,7 @@ test('local PostgreSQL: Google linking, email verification, replay, limits, and 
         assert.notEqual((await getUserById(userId))!.authVersion, user.authVersion);
       });
       await t.test('developer Google account has no staff, requires verification, and can be revoked', async () => {
+        fixtureIp = '192.0.2.20';
         const developerId = '33333333-3333-4333-8333-333333333333';
         await client.query(`INSERT INTO users (id,username,password_hash,role,two_fa_enabled,developer_email)
           VALUES ($1,'developer-fixture',$2,'admin',TRUE,'fixture@gmail.com')`,
@@ -272,16 +323,27 @@ test('local PostgreSQL: Google linking, email verification, replay, limits, and 
         for (const patch of [{ twoFaEnabled: false }, { staffId }, { role: 'staff' }, { password }]) {
           await assert.rejects(() => updateUser(developerId, patch), /Developer accounts/);
         }
-        const started = await request('/api/auth/google/start', {});
-        const authorization = new URL((await started.json() as { authorizationUrl: string }).authorizationUrl);
-        googleNonce = authorization.searchParams.get('nonce')!;
-        const callback = await request(`/api/auth/google/callback?code=fixture-code&state=${authorization.searchParams.get('state')}`,
-          undefined, cookieOf(started, 'paragon_login'));
+        const googleLogin = async () => {
+          const started = await request('/api/auth/google/start', {});
+          const authorization = new URL((await started.json() as { authorizationUrl: string }).authorizationUrl);
+          googleNonce = authorization.searchParams.get('nonce')!;
+          return request(`/api/auth/google/callback?code=fixture-code&state=${authorization.searchParams.get('state')}`,
+            undefined, cookieOf(started, 'paragon_login'));
+        };
+        delete process.env.AUTH_DEVELOPER_TOTP_SECRETS;
+        assert.match((await googleLogin()).headers.get('location')!, /google=error$/);
+        process.env.AUTH_DEVELOPER_TOTP_SECRETS = JSON.stringify({ [developerId]: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ' });
+        const callback = await googleLogin();
         assert.match(callback.headers.get('location')!, /google=verify$/);
         const pending = cookieOf(callback, 'paragon_login');
+        const replay = cookieOf(await googleLogin(), 'paragon_login');
         assert.equal((await request('/private', undefined, pending)).status, 401);
-        const verified = await request('/api/auth/2fa/verify', { code: sentCode }, pending);
+        assert.deepEqual(await (await request('/api/auth/login/challenge', undefined, pending)).json(), { kind: 'authenticator' });
+        assert.equal((await request('/api/auth/2fa/resend', {}, pending)).status, 401);
+        const code = currentAuthenticatorCode();
+        const verified = await request('/api/auth/2fa/verify', { code }, pending);
         assert.equal(verified.status, 200);
+        assert.equal((await request('/api/auth/2fa/verify', { code }, replay)).status, 401);
         const session = cookieOf(verified, 'paragon_session');
         const profile = await (await request('/api/auth/me', undefined, session)).json() as { staff: unknown; user: { role: string } };
         assert.equal(profile.staff, null); assert.equal(profile.user.role, 'admin');
@@ -289,7 +351,7 @@ test('local PostgreSQL: Google linking, email verification, replay, limits, and 
           Origin: 'http://localhost:4200', 'X-CSRF-Protection': '1', 'Content-Type': 'application/json', Cookie: session,
         }, body: JSON.stringify({ enabled: false }) });
         assert.equal(factor.status, 403);
-        await client.query('UPDATE users SET is_active=FALSE WHERE id=$1', [developerId]);
+        delete process.env.AUTH_DEVELOPER_TOTP_SECRETS;
         assert.equal((await request('/private', undefined, session)).status, 401);
       });
     } finally {

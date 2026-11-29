@@ -95,7 +95,12 @@ export class JoinPage {
   );
 
   readonly applicationsOpen = computed(() =>
-    !this.settingsError() && (this.applicationSettings()?.isOpen ?? false)
+    !this.settingsError() && !!this.applicationSettings()?.applicantPrivacyNotice?.trim() &&
+    (this.applicationSettings()?.isOpen ?? false)
+  );
+
+  readonly privacyNoticePending = computed(() =>
+    this.applicationSettings() !== null && !this.applicationSettings()?.applicantPrivacyNotice?.trim()
   );
 
   readonly applicationAnnouncement = computed(() =>

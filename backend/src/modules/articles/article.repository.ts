@@ -2,6 +2,10 @@ import { createHash } from "node:crypto";
 import db from "../../config/db";
 import type { PoolClient } from "pg";
 import { sanitizeArticleHtml } from "../../security/sanitize-html";
+import type { transactionAuditLog } from '../activity-logs/activity-log.audit';
+
+export type ArticleMutationAudit = (article: { id: string; title: string; slug: string; status: string }) =>
+  ReturnType<typeof transactionAuditLog>;
 
 export const ARTICLE_CREDIT_TYPES = [
   "author",
@@ -81,6 +85,9 @@ function mapCardRow(row: any) {
     publishedAt: row.published_at ?? undefined,
   };
 }
+
+const articleCardColumns = `id, title, slug, excerpt, image, author, photo_by,
+  graphic_by, illustration_by, category, tags, status, featured, views, created_at, published_at`;
 
 function mapAdminRow(row: any): AdminArticleSummary {
   return {
@@ -346,26 +353,10 @@ export async function findAllCards(filters: FindAllFilters = {}) {
   const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
 
   const result = await db.query(
-    `SELECT
-      id,
-      title,
-      slug,
-      excerpt,
-      image,
-      author,
-      photo_by,
-      graphic_by,
-      illustration_by,
-      category,
-      tags,
-      status,
-      featured,
-      views,
-      created_at,
-      published_at
+    `SELECT ${articleCardColumns}
   FROM articles
      ${whereSql}
-     ORDER BY ${orderBy}
+     ORDER BY ${orderBy}, id ASC
      LIMIT ${limitParam}
      OFFSET ${offsetParam}`,
     values
@@ -614,19 +605,17 @@ export async function findCreditsByArticleId(
   return result.rows.map(mapCreditRow);
 }
 
-export async function findByCategory(category: string) {
-  if (!category) throw new Error("Missing category");
-
+export async function findHomepageCategoryCards(limit: number) {
   const result = await db.query(
-    `SELECT *
-     FROM articles
-     WHERE category = $1
-       AND LOWER(status::text) = 'published'
-     ORDER BY published_at DESC NULLS LAST, created_at DESC`,
-    [category]
+    `SELECT ${articleCardColumns} FROM (
+       SELECT ${articleCardColumns}, row_number() OVER (
+         PARTITION BY category ORDER BY published_at DESC NULLS LAST, created_at DESC, id ASC
+       ) AS category_rank
+       FROM articles WHERE LOWER(status::text) = 'published'
+     ) ranked WHERE category_rank <= $1 ORDER BY category, category_rank`,
+    [limit]
   );
-
-  return result.rows.map(mapRow);
+  return result.rows.map(mapCardRow);
 }
 
 export async function findById(id: string) {
@@ -664,7 +653,7 @@ export async function findByIdWithCredits(id: string) {
   };
 }
 
-export async function create(data: unknown) {
+export async function create(data: unknown, audit?: ArticleMutationAudit) {
   if (!data) {
     throw new Error("Article data is missing");
   }
@@ -750,7 +739,9 @@ export async function create(data: unknown) {
     if (isFeaturedPublished) {
       created.featured = await enforceMaxFeaturedPublished(client, created.id);
     }
+    const afterCommit = await audit?.(created)(client);
     await client.query("COMMIT");
+    void afterCommit?.();
 
     return {
       ...created,
@@ -781,7 +772,8 @@ export async function create(data: unknown) {
 export async function update(
   id: string,
   d: CreateArticleRepositoryInput,
-  expectedRevision?: string
+  expectedRevision?: string,
+  audit?: ArticleMutationAudit
 ) {
   if (!id) {
     throw new Error("Missing article ID");
@@ -853,7 +845,9 @@ export async function update(
     }
     const article = { ...updated, credits };
     const revision = articleRevision(article);
+    const afterCommit = await audit?.(article)(client);
     await client.query("COMMIT");
+    void afterCommit?.();
     return { ...article, revision };
   } catch (error) {
     await client.query("ROLLBACK");
@@ -871,12 +865,12 @@ export async function update(
   }
 }
 
-export async function publish(id: string, expectedRevision?: string) {
-  return update(id, { status: "Published" }, expectedRevision);
+export async function publish(id: string, expectedRevision?: string, audit?: ArticleMutationAudit) {
+  return update(id, { status: "Published" }, expectedRevision, audit);
 }
 
-export async function archive(id: string) {
-  return update(id, { status: "Archived" });
+export async function archive(id: string, audit?: ArticleMutationAudit) {
+  return update(id, { status: "Archived" }, undefined, audit);
 }
 
 export async function incrementViews(slug: string) {
@@ -895,8 +889,20 @@ export async function incrementViews(slug: string) {
   }
 }
 
-export async function remove(id: string) {
-  await db.query(`DELETE FROM articles WHERE id = $1`, [id]);
+export async function remove(id: string, audit?: ReturnType<typeof transactionAuditLog>) {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await client.query('DELETE FROM articles WHERE id = $1 RETURNING id', [id]);
+    const afterCommit = result.rowCount ? await audit?.(client) : undefined;
+    await client.query('COMMIT');
+    void afterCommit?.();
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function findCategories(): Promise<string[]> {

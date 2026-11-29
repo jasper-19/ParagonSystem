@@ -1,7 +1,8 @@
 import { Request, Response } from "express";
 import * as service from "./staff.service";
-import { auditLog } from "../activity-logs/activity-log.audit";
+import { auditLog, transactionAuditLog } from "../activity-logs/activity-log.audit";
 import { asyncHandler } from "../../utils/asyncHandler";
+import { emitApplicationsUpdated, emitEditorialBoardUpdated } from "../../realtime/socket.events";
 
 /** GET /api/staff */
 export const getStaff = asyncHandler(async (req: Request, res: Response) => {
@@ -38,24 +39,21 @@ export const createFromApplication = asyncHandler(async (req: Request, res: Resp
     return;
   }
 
-  const member = await service.createStaffFromApplication(applicationId, section, role);
-  await auditLog(req, "CREATE", "STAFF", `Created staff from application: ${applicationId}`, {
-    resourceId: String((member as any).id ?? ""),
-    details: {
-      applicationId,
-      fullName: (member as any).fullName,
-      section,
-      role,
-    },
-  });
+  const member = await service.createStaffFromApplication(applicationId, section, role,
+    assignment => transactionAuditLog(req, 'CREATE', 'STAFF', 'Created staff from an accepted application', {
+      resourceId: assignment.staffId, details: assignment,
+    }));
+  emitApplicationsUpdated();
+  emitEditorialBoardUpdated();
   res.status(201).json(member);
 });
 
 /** DELETE /api/staff/:id */
 export const deleteStaff = asyncHandler(async (req: Request, res: Response) => {
   const id = req.params["id"] as string;
-  await service.deleteStaffMember(id);
-  await auditLog(req, "DELETE", "STAFF", `Deleted staff member: ${id}`, { resourceId: id });
+  await service.deleteStaffMember(id, transactionAuditLog(req, 'DELETE', 'STAFF', 'Deleted staff member', { resourceId: id }));
+  emitApplicationsUpdated();
+  emitEditorialBoardUpdated();
   res.status(204).send();
 });
 

@@ -9,6 +9,17 @@ import { SpecialIssueReader } from './special-issues-reader';
 
 vi.mock('pdfjs-dist/legacy/build/pdf.mjs', () => ({ GlobalWorkerOptions: {} }));
 
+function pdfTextPage(...lines: string[]) {
+  return {
+    streamTextContent: () => new ReadableStream({
+      start(controller) {
+        controller.enqueue({ items: lines.map(str => ({ str, hasEOL: true })), lang: 'en-PH' });
+        controller.close();
+      },
+    }),
+  };
+}
+
 describe('SpecialIssueReader lifecycle and navigation', () => {
   let reader: SpecialIssueReader;
   beforeEach(() => {
@@ -102,6 +113,55 @@ describe('SpecialIssueReader lifecycle and navigation', () => {
     reader.flipbookAvailable = false;
     reader.onKeyDown(key('ArrowRight'));
     expect(next).toHaveBeenCalledOnce();
+  });
+  it('cancels the earlier text stream when readers move quickly and presents only the latest page', async () => {
+    const cancel = vi.fn();
+    const first = new ReadableStream({ cancel });
+    const getPage = vi.fn().mockResolvedValueOnce({ streamTextContent: () => first })
+      .mockResolvedValueOnce(pdfTextPage('Page two headline', 'Page two story'));
+    reader.pdfDoc = { getPage } as any;
+    reader.totalPages = 4;
+
+    reader.toggleTextView();
+    await Promise.resolve();
+    expect(first.locked).toBe(true);
+    reader.nextPage();
+    await vi.waitFor(() => expect(reader.pageText).toBe('Page two headline\nPage two story'));
+
+    expect(getPage.mock.calls).toEqual([[1], [2]]);
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(first.locked).toBe(false);
+    expect(reader.pageLabel).toBe('2 / 4');
+    expect(reader.pageTextLanguage).toBe('en-PH');
+    expect(reader.textLoading).toBe(false);
+  });
+
+  it('ignores stale page lookup after leaving text view and cancels an active stream on destroy', async () => {
+    let resolvePage!: (page: ReturnType<typeof pdfTextPage>) => void;
+    const cancel = vi.fn();
+    const active = new ReadableStream({ cancel });
+    const getPage = vi.fn().mockImplementationOnce(() => new Promise(resolve => { resolvePage = resolve; }))
+      .mockResolvedValueOnce({ streamTextContent: () => active });
+    reader.pdfDoc = { getPage } as any;
+    reader.totalPages = 4;
+    const oldPage = pdfTextPage('Stale page');
+    const streamOldPage = vi.spyOn(oldPage, 'streamTextContent');
+
+    reader.toggleTextView();
+    reader.toggleTextView();
+    resolvePage(oldPage);
+    await Promise.resolve();
+    expect(streamOldPage).not.toHaveBeenCalled();
+    expect(reader.textLoading).toBe(false);
+    expect(reader.pageText).toBe('');
+
+    reader.toggleTextView();
+    await Promise.resolve();
+    expect(active.locked).toBe(true);
+    reader.ngOnDestroy();
+    await Promise.resolve();
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(active.locked).toBe(false);
   });
   it('releases PDF work, timers, and object URLs on exit', () => {
     const destroy = vi.fn().mockResolvedValue(undefined);
@@ -225,6 +285,44 @@ describe('SpecialIssueReader accessible controls', () => {
     expect(engine.flipPrev).toHaveBeenCalledOnce();
     expect(engine.flipNext).toHaveBeenCalledOnce();
     expect(engine.flip).toHaveBeenCalledWith(4);
+  });
+
+  it('provides independently paginated text when the visual viewer is unavailable', async () => {
+    const reader = fixture.componentInstance;
+    const getPage = vi.fn().mockResolvedValueOnce(pdfTextPage('Story <b>markup</b>'))
+      .mockResolvedValueOnce(pdfTextPage());
+    reader.pdfDoc = { getPage } as any;
+    reader.flipbookAvailable = false;
+    reader.currentPage = 3;
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+
+    const toggle = fixture.nativeElement.querySelector('.reader__view-control button') as HTMLButtonElement;
+    expect(getPage).not.toHaveBeenCalled();
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    toggle.click();
+    await vi.waitFor(() => expect(reader.textLoading).toBe(false));
+    fixture.detectChanges();
+
+    const text = fixture.nativeElement.querySelector('[aria-labelledby="publication-page-text"]');
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(text.querySelector('h2').textContent).toContain('Page 3 text');
+    expect(text.querySelector('[lang="en-PH"]').textContent).toContain('Story <b>markup</b>');
+    expect(text.querySelector('b')).toBeNull();
+    expect(reader.readerContainer.nativeElement.style.display).toBe('none');
+    expect(fixture.nativeElement.querySelector('[aria-label="Zoom controls"]')).toBeNull();
+
+    const arrow = new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true, bubbles: true });
+    text.dispatchEvent(arrow);
+    expect(arrow.defaultPrevented).toBe(false);
+    expect(reader.textPage).toBe(3);
+
+    button(fixture, 'Next page').click();
+    await vi.waitFor(() => expect(reader.textLoading).toBe(false));
+    fixture.detectChanges();
+    expect(getPage.mock.calls).toEqual([[3], [4]]);
+    expect(text.textContent).toContain('No extractable text on this page');
+    expect(text.querySelector('a[href="/contact-us"]')).not.toBeNull();
   });
 
   it('disables navigation and page entry while loading, failed, or viewer-unavailable', () => {
