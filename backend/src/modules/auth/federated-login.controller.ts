@@ -20,14 +20,18 @@ export const googleStart = asyncHandler(async (req: Request, res: Response) => {
 
 export const googleCallback = asyncHandler(async (req: Request, res: Response) => {
   const destination = googleLoginDestination();
+  let step = 'callback-parameters';
   try {
     const id = pendingChallengeId(req);
     const state = req.query.state;
     const code = req.query.code;
     if (!id || typeof state !== 'string' || state.length > 256 || typeof code !== 'string' || code.length > 4096) throw loginError();
+    step = 'oauth-state';
     const pending = await challenges.consumeOAuth(id, state);
     if (!pending) throw loginError();
+    step = 'google-identity';
     const identity = await finishGoogleOAuth(code, pending.data);
+    step = 'account-link';
     await enrollDeveloperIdentity(identity);
     const linked = await findGoogleIdentity(identity.subject);
     if (!linked) {
@@ -36,14 +40,17 @@ export const googleCallback = asyncHandler(async (req: Request, res: Response) =
       res.redirect(303, `${destination}?google=link`);
       return;
     }
+    step = 'account-validation';
     const account = await users.getUserWithStaffById(linked.user_id);
     const operatorEmail = await developerEmail(linked.user_id);
     const email = account?.staff?.email.trim().toLowerCase() || operatorEmail;
     if (!account?.user.isActive || linked.email !== identity.email || email !== identity.email) throw loginError();
     if (operatorEmail) {
+      step = 'developer-authenticator';
       await beginDeveloperAuthenticator(req, res, account.user, identity, destination);
       return;
     }
+    step = 'staff-verification';
     if (account.user.role === 'admin') {
       const confirmation = await challenges.createChallenge('google-link', {
         ...identity, authVersion: account.user.authVersion,
@@ -54,7 +61,8 @@ export const googleCallback = asyncHandler(async (req: Request, res: Response) =
     }
     await beginDbLogin(req, res, account.user, destination);
   } catch {
-    // OAuth errors may contain authorization codes or tokens; never log them.
+    // Log only the fixed step name. OAuth errors can contain credentials.
+    console.warn('[GOOGLE_LOGIN_CALLBACK_FAILED]', { step });
     await clearPendingLogin(req, res);
     res.redirect(303, `${destination}?google=error`);
   }
