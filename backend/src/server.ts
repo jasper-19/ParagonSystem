@@ -64,6 +64,10 @@ async function startServer() {
       }
       await new SupabasePrivatePdfStorage().assertPrivate();
       await assertPrivatePdfAccessPolicy(pool);
+      if (process.env.PARAGON_STAGE_MEDIA_PROBE) {
+        const { runStagingMediaProbe } = await import('./storage/staging-media-probe');
+        await runStagingMediaProbe();
+      }
       await assertPublicationMediaStorage(pool);
     }
     await initializeDatabase();
