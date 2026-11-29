@@ -83,6 +83,13 @@
               "outputHashing": "all"
             },
             "staging": {
+              "security": {
+                "allowedHosts": [
+                  "paragon-system-gvlg-git-staging-spec-4369a9-jasper-19s-projects.vercel.app",
+                  "localhost",
+                  "127.0.0.1"
+                ]
+              },
               "fileReplacements": [
                 { "replace": "src/environments/environment.ts", "with": "src/environments/environment.staging.ts" }
               ]
