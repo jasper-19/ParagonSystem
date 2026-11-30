@@ -1,0 +1,177 @@
+{
+  "name": "PARAGON",
+  "brand": {
+    "navy": "#000035",
+    "honey": "#F4B400",
+    "ink": "#171A31",
+    "paper": "#F8F6F0",
+    "displayFont": "Georgia",
+    "bodyFont": "Segoe UI"
+  },
+  "intensity": 0.76,
+  "scenes": [
+    {
+      "id": "launch",
+      "kind": "intro",
+      "frames": 480,
+      "eyebrow": "CSU–GONZAGA PARAGON",
+      "title": "Campus stories.\nOne place.",
+      "description": "The digital home of CSU–Gonzaga’s campus publication.",
+      "asset": "captures/home.png",
+      "audio": {
+        "src": "audio/launch.wav",
+        "startFrame": 115
+      }
+    },
+    {
+      "id": "discover",
+      "kind": "workflow",
+      "frames": 900,
+      "eyebrow": "DISCOVER",
+      "title": "Start with the story that matters.",
+      "description": "Featured reporting at the top of the homepage.",
+      "asset": "captures/workflow.mp4",
+      "media": "video",
+      "startFrom": 0,
+      "camera": {
+        "from": [
+          0,
+          0,
+          0.98
+        ],
+        "to": [
+          -12,
+          -8,
+          1.035
+        ],
+        "ease": "cinematic"
+      },
+      "pointer": {
+        "from": [
+          0.4,
+          0.62
+        ],
+        "to": [
+          0.1213,
+          0.9183
+        ],
+        "clickFrame": 180
+      },
+      "effects": [{ "src": "audio/click.wav", "frame": 180, "volume": 0.25 }],
+      "caption": "Open the featured article directly from the homepage.",
+      "audio": {
+        "src": "audio/discover.wav",
+        "startFrame": 85
+      }
+    },
+    {
+      "id": "read",
+      "kind": "feature",
+      "frames": 660,
+      "eyebrow": "READ",
+      "title": "The reporting, in focus.",
+      "description": "Find the byline, publication date, and estimated reading time alongside the story.",
+      "asset": "captures/article.png",
+      "camera": {
+        "from": [
+          0,
+          0,
+          1
+        ],
+        "to": [
+          19,
+          -8,
+          1.045
+        ],
+        "ease": "smooth"
+      },
+      "audio": {
+        "src": "audio/read.wav",
+        "startFrame": 85
+      }
+    },
+    {
+      "id": "issues",
+      "kind": "feature",
+      "frames": 720,
+      "eyebrow": "SPECIAL ISSUES",
+      "title": "A home for special editions.",
+      "description": "Find PARAGON’s special issues in their own collection.",
+      "asset": "captures/issues.png",
+      "camera": {
+        "from": [
+          0,
+          0,
+          0.96
+        ],
+        "to": [
+          0,
+          -8,
+          1.02
+        ],
+        "ease": "cinematic"
+      },
+      "audio": {
+        "src": "audio/issues.wav",
+        "startFrame": 85
+      }
+    },
+    {
+      "id": "devices",
+      "kind": "devices",
+      "frames": 720,
+      "eyebrow": "RESPONSIVE READING",
+      "title": "Campus news goes with you.",
+      "description": "The public homepage on desktop, tablet, and mobile.",
+      "devices": {
+        "desktop": "captures/home.png",
+        "tablet": "captures/tablet.png",
+        "mobile": "captures/mobile.png"
+      },
+      "audio": {
+        "src": "audio/devices.wav",
+        "startFrame": 85
+      }
+    },
+    {
+      "id": "story-context",
+      "kind": "insights",
+      "frames": 600,
+      "eyebrow": "FROM THE REPORT",
+      "title": "The numbers behind the story.",
+      "description": "Figures from PARAGON’s published reporting on the CICS internship.",
+      "metrics": [
+        {
+          "label": "Initial deployment",
+          "value": 12,
+          "unit": "students",
+          "visual": "bar"
+        },
+        {
+          "label": "Scheduled afterward",
+          "value": 100,
+          "unit": "students",
+          "visual": "bar"
+        }
+      ],
+      "notification": "Source: PARAGON’s CICS internship report",
+      "asset": "captures/reading.png",
+      "audio": {
+        "src": "audio/story-context.wav",
+        "startFrame": 85
+      }
+    },
+    {
+      "id": "close",
+      "kind": "outro",
+      "frames": 420,
+      "eyebrow": "CSU–GONZAGA PARAGON",
+      "title": "Explore PARAGON.",
+      "description": "paragon-system-gvlg.vercel.app",
+      "audio": {
+        "src": "audio/close.wav",
+        "startFrame": 85
+      }
+    }
+  ]
+}

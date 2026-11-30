@@ -26,7 +26,7 @@ describe('FeaturedSection rotation', () => {
       fixture.detectChanges();
       vi.advanceTimersByTime(14_000);
       expect(fixture.componentInstance.currentIndex).toBe(0);
-      expect(button.textContent).toContain('Resume rotation');
+      expect(button.getAttribute('aria-label')).toBe('Resume rotation');
 
       button.click();
       vi.advanceTimersByTime(7_000);

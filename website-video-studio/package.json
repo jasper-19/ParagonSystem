@@ -1,0 +1,29 @@
+{
+  "name": "website-video-studio",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "capture": "tsx scripts/capture.ts",
+    "narrate": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/narrate.ps1",
+    "preview": "remotion studio src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "proof": "tsx scripts/export.ts proof",
+    "render": "tsx scripts/export.ts full",
+    "verify": "tsx scripts/verify.ts"
+  },
+  "dependencies": {
+    "@ffmpeg-installer/ffmpeg": "1.1.0",
+    "@ffprobe-installer/ffprobe": "2.1.2",
+    "@remotion/cli": "4.0.547",
+    "@types/node": "22.20.7",
+    "@types/react": "19.3.3",
+    "playwright": "1.57.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.547",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "zod": "4.6.7"
+  }
+}

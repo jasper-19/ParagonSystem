@@ -4,9 +4,6 @@
   <div class="pub-section-heading">
     <h2 id="featured-heading">Featured articles</h2>
     <span *ngIf="articles.length" class="pub-count" [attr.aria-live]="rotationPaused ? 'polite' : 'off'">{{ currentIndex + 1 }} / {{ articles.length }}</span>
-    <button *ngIf="articles.length > 1" type="button" class="featured-rotation" (click)="toggleRotation()">
-      {{ rotationPaused ? 'Resume rotation' : 'Pause rotation' }}
-    </button>
   </div>
   <ng-container *ngIf="articles.length; else featuredEmpty">
     <div #featuredCarousel class="featured-carousel" role="region" aria-roledescription="carousel" aria-label="Featured stories" tabindex="0"
@@ -41,6 +38,13 @@
         <button *ngFor="let article of articles; let i = index" type="button" (click)="goTo(i)" [attr.aria-label]="'Show story ' + (i + 1) + ': ' + article.title" [attr.aria-current]="i === currentIndex ? 'true' : null">{{ i + 1 | number:'2.0' }}</button>
       </div>
       <div class="featured-controls">
+        <button type="button" class="featured-rotation" (click)="toggleRotation()"
+          [attr.aria-label]="rotationPaused ? 'Resume rotation' : 'Pause rotation'"
+          [attr.title]="rotationPaused ? 'Resume rotation' : 'Pause rotation'">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <path [attr.d]="rotationPaused ? 'M9 5l11 7-11 7z' : 'M9 5v14m6-14v14'" />
+          </svg>
+        </button>
         <button type="button" (click)="prev()" aria-label="Previous featured story"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6" /></svg></button>
         <button type="button" (click)="next()" aria-label="Next featured story"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6" /></svg></button>
       </div>
