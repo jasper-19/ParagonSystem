@@ -34,11 +34,14 @@
 .skeleton-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:32px; }
 .skeleton-story { display:grid; gap:14px; min-width:0; }
 .skeleton-image { aspect-ratio:3/2; margin-bottom:4px; }
-.skeleton-home { width:min(100% - 3rem,1200px); margin-inline:auto; display:grid; gap:24px; padding-block:24px 40px; }
-.skeleton-feature { display:grid; grid-template-columns:minmax(0,.85fr) minmax(0,1.35fr); gap:40px; align-items:center; }
-.skeleton-feature-image { aspect-ratio:4/3; }
-.skeleton-navigation { display:flex; align-items:center; justify-content:space-between; padding-top:8px; border-top:1px solid #dcdce3; }
-.skeleton-navigation .skeleton-line { width:120px; }
+.skeleton-feature-heading { width:8.75rem; height:1.575rem; }
+.skeleton-feature-image, .skeleton-feature-stories .pub-featured-thumbnail { border-radius:0; }
+.skeleton-feature .pub-featured-title { gap:12px; }
+.skeleton-feature .pub-featured-details { gap:1rem; }
+.skeleton-image-credit { width:7rem; height:1rem; }
+.skeleton-feature-byline { width:8.5rem; }
+.skeleton-feature .skeleton-action { width:6.75rem; }
+.skeleton-feature-stories .skeleton-copy { gap:10px; }
 .skeleton-popular { --skeleton-color:#38385c; padding-block:32px; background:#000035; }
 .skeleton-popular-shell { display:grid; gap:24px; width:min(100% - 3rem,1200px); margin-inline:auto; }
 .skeleton-popular-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 40px; }
@@ -105,8 +108,6 @@
 }
 @media(max-width:767px) {
   .skeleton-recruitment-benefits .skeleton-grid { gap:24px; }
-  .skeleton-feature { grid-template-columns:minmax(0,1fr); gap:20px; }
-  .skeleton-feature-image { grid-row:1; aspect-ratio:3/2; }
   .skeleton-board-section { grid-template-columns:minmax(0,1fr); gap:24px; }
   .skeleton-issue-feature { grid-template-columns:minmax(0,1fr); padding-block:32px; }
   .skeleton-issue-cover { height:auto; min-height:18rem; aspect-ratio:4/3; }
@@ -118,10 +119,10 @@
   .skeleton-recruitment-shell { grid-template-columns:minmax(0,1fr); gap:40px; }
 }
 @media(max-width:639px) {
+  .skeleton-feature-heading { height:1.4rem; }
   .skeleton-grid:not(.skeleton-grid--board) { grid-template-columns:minmax(0,1fr); }
   .skeleton-fields { grid-template-columns:minmax(0,1fr); gap:18px; }
-  .skeleton-home,.skeleton-popular-shell,.skeleton-article,.skeleton-recruitment-shell,.skeleton-recruitment-benefits { width:calc(100% - 2rem); }
-  .skeleton-home { padding-block:16px 24px; gap:16px; }
+  .skeleton-popular-shell,.skeleton-article,.skeleton-recruitment-shell,.skeleton-recruitment-benefits { width:calc(100% - 2rem); }
   .skeleton-recruitment-benefits { padding-block:40px; }
   .skeleton-article-meta { padding-top:32px; }
 }

@@ -1,66 +1,66 @@
 <section aria-labelledby="featured-heading" class="pub-featured pub-container">
-  <div class="pub-section-heading featured-heading">
+  <div class="pub-section-heading pub-featured-heading">
     <h2 id="featured-heading">Featured articles</h2>
   </div>
 
-  @if (selected(); as article) {
-    <div class="featured-spread" [class.featured-spread--single]="articles().length === 1">
-      <article #preview class="featured-lead" id="featured-preview" aria-labelledby="featured-preview-heading" tabindex="-1">
-        <figure class="featured-media">
-          <a [routerLink]="['/article', article.slug]" [attr.aria-label]="article.title" class="featured-image-link">
-            @if (article.image) {
-              <img [src]="imageVariant(article.image, 'large')" alt="" [attr.fetchpriority]="article === articles()[0] ? 'high' : 'auto'" decoding="async" />
-            } @else {
-              <app-image-placeholder size="large" label="No featured image" />
-            }
-          </a>
-          @if (article.photoby || article.graphicby || article.illusrationby) {
-            <figcaption class="pub-image-credits">
-              @if (article.photoby) { <span>Photo by {{ article.photoby }}</span> }
-              @if (article.graphicby) { <span>Graphics by {{ article.graphicby }}</span> }
-              @if (article.illusrationby) { <span>Illustration by {{ article.illusrationby }}</span> }
-            </figcaption>
+  @if (lead(); as article) {
+    <article class="pub-featured-lead featured-lead">
+      <div class="pub-featured-title">
+        <div class="pub-meta">
+          <span class="pub-category">{{ article.category }}</span>
+          @if (article.publishedAt) {
+            <time [attr.datetime]="article.publishedAt | date:'yyyy-MM-dd'">{{ article.publishedAt | date:'MMM d, yyyy' }}</time>
           }
-        </figure>
-
-        <div class="featured-copy">
-          <div class="pub-meta">
-            <span class="pub-category">{{ article.category }}</span>
-            <time>{{ article.publishedAt | date:'MMM d, yyyy' }}</time>
-          </div>
-          <h3 id="featured-preview-heading"><a [routerLink]="['/article', article.slug]">{{ article.title }}</a></h3>
-          @if (article.excerpt) { <p class="featured-excerpt">{{ article.excerpt }}</p> }
-          @if (article.author) { <p class="featured-byline">Written by <strong>{{ article.author }}</strong></p> }
-          <a [routerLink]="['/article', article.slug]" class="featured-read" [attr.aria-label]="'Read article: ' + article.title">
-            <span>Read article</span>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-              <path d="M4 12h16m-6-6 6 6-6 6" />
-            </svg>
-          </a>
         </div>
-      </article>
+        <h3><a [routerLink]="['/article', article.slug]">{{ article.title }}</a></h3>
+      </div>
 
-      @if (articles().length > 1) {
-        <section class="featured-supporting" aria-labelledby="featured-supporting-heading">
-          <h3 id="featured-supporting-heading">Choose a featured story</h3>
-          <ol class="featured-stories" role="list">
-            @for (story of articles(); track story.id; let i = $index) {
-              <li>
-                <button type="button" [attr.aria-pressed]="story.id === article.id"
-                  aria-controls="featured-preview" (click)="selectArticle(story)">
-                  <span class="featured-story-number" aria-hidden="true">{{ i + 1 }}</span>
-                  <span class="featured-story-title">{{ story.title }}</span>
-                </button>
-              </li>
-            }
-          </ol>
-          <button type="button" class="featured-preview-jump"
-            (click)="preview.focus({ preventScroll: true }); preview.scrollIntoView({ block: 'start' })">
-            Back to preview
-          </button>
-        </section>
-      }
-    </div>
+      <figure class="pub-featured-media">
+        <a class="pub-featured-image" [routerLink]="['/article', article.slug]" [attr.aria-label]="article.title">
+          @if (article.image) {
+            <img [src]="imageVariant(article.image, 'large')" alt="" fetchpriority="high" decoding="async" />
+          } @else {
+            <app-image-placeholder size="large" label="No featured image" />
+          }
+        </a>
+        @if (article.photoby || article.graphicby || article.illusrationby) {
+          <figcaption class="pub-image-credits">
+            @if (article.photoby) { <span>Photo by {{ article.photoby }}</span> }
+            @if (article.graphicby) { <span>Graphics by {{ article.graphicby }}</span> }
+            @if (article.illusrationby) { <span>Illustration by {{ article.illusrationby }}</span> }
+          </figcaption>
+        }
+      </figure>
+
+      <div class="pub-featured-details">
+        @if (article.excerpt) { <p class="featured-excerpt">{{ article.excerpt }}</p> }
+        @if (article.author) { <p class="featured-byline">Written by <strong>{{ article.author }}</strong></p> }
+        <a [routerLink]="['/article', article.slug]" class="featured-read" [attr.aria-label]="'Read article: ' + article.title">
+          <span>Read article</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <path d="M4 12h16m-6-6 6 6-6 6" />
+          </svg>
+        </a>
+      </div>
+    </article>
+
+    @if (supporting().length) {
+      <ul class="pub-featured-stories featured-stories" aria-label="More featured stories" role="list">
+        @for (story of supporting(); track story.id) {
+          <li>
+            <a class="pub-featured-story featured-story" [routerLink]="['/article', story.slug]">
+              @if (story.image) {
+                <img class="pub-featured-thumbnail" [src]="imageVariant(story.image, 'thumbnail')" alt="" loading="lazy" decoding="async" />
+              }
+              <div>
+                @if (story.category) { <span class="featured-story-category">{{ story.category }}</span> }
+                <h3>{{ story.title }}</h3>
+              </div>
+            </a>
+          </li>
+        }
+      </ul>
+    }
   } @else {
     <div class="pub-empty"><p>No featured stories yet.</p></div>
   }

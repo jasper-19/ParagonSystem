@@ -26,23 +26,41 @@
         } @else {
           @switch (skeleton()) {
             @case ('home') {
-              <div class="skeleton-home">
-                <span class="skeleton skeleton-heading"></span>
-                <div class="skeleton-feature">
-                  <div class="skeleton-copy">
+              <div class="skeleton-home pub-featured pub-container">
+                <div class="pub-section-heading pub-featured-heading">
+                  <span class="skeleton skeleton-feature-heading"></span>
+                </div>
+                <div class="skeleton-feature pub-featured-lead">
+                  <div class="pub-featured-title skeleton-copy">
                     <span class="skeleton skeleton-line skeleton-line--short"></span>
                     <span class="skeleton skeleton-headline"></span>
                     <span class="skeleton skeleton-headline skeleton-line--medium"></span>
+                  </div>
+                  <div class="pub-featured-media">
+                    <div class="pub-featured-image"><span class="skeleton skeleton-feature-image"></span></div>
+                    <div class="pub-image-credits"><span class="skeleton skeleton-image-credit"></span></div>
+                  </div>
+                  <div class="pub-featured-details skeleton-copy">
                     <span class="skeleton skeleton-line"></span>
                     <span class="skeleton skeleton-line skeleton-line--medium"></span>
                     <span class="skeleton skeleton-line skeleton-line--short"></span>
+                    <span class="skeleton skeleton-line skeleton-feature-byline"></span>
                     <span class="skeleton skeleton-action"></span>
                   </div>
-                  <div class="skeleton skeleton-feature-image"></div>
                 </div>
-                <div class="skeleton-navigation">
-                  <span class="skeleton skeleton-line"></span>
-                  <span class="skeleton skeleton-action"></span>
+                <div class="skeleton-feature-stories pub-featured-stories">
+                  @for (story of [1, 2, 3, 4]; track story) {
+                    <div>
+                      <div class="pub-featured-story">
+                        <span class="skeleton pub-featured-thumbnail"></span>
+                        <div class="skeleton-copy">
+                          <span class="skeleton skeleton-line skeleton-line--short"></span>
+                          <span class="skeleton skeleton-line"></span>
+                          <span class="skeleton skeleton-line skeleton-line--medium"></span>
+                        </div>
+                      </div>
+                    </div>
+                  }
                 </div>
               </div>
               <div class="skeleton-popular">
