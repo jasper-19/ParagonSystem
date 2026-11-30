@@ -73,18 +73,18 @@ a, button { -webkit-tap-highlight-color: rgb(244 180 0 / .2); }
   --cover-pitch: 8deg;
   --cover-yaw: -10deg;
   height: clamp(24rem, 37vw, 31rem);
-  background: radial-gradient(ellipse at 29% 20%, #484765, #202146 38%, var(--issue-ink) 73%, #06061e);
+  background: transparent;
 }
 .issue-feature-cover:has(.issue-cover-object)::before {
   content: "";
   position: absolute;
-  inset: 75% 17% 9% 24%;
-  background: radial-gradient(ellipse, rgb(2 2 20 / .9), transparent 69%);
-  transform: rotate(-7deg);
+  inset: 83% 13% 5% 23%;
+  background: radial-gradient(ellipse, rgb(0 0 53 / .18), transparent 70%);
+  transform: rotate(-5deg);
   pointer-events: none;
 }
 .issue-feature-cover .issue-cover-object {
-  filter: drop-shadow(7px 12px 12px rgb(2 2 20 / .48));
+  filter: drop-shadow(2px 3px 3px rgb(0 0 53 / .18)) drop-shadow(9px 14px 13px rgb(0 0 53 / .16));
 }
 .issue-feature-cover .issue-cover-object::before,
 .issue-feature-cover .issue-cover-object::after {
@@ -109,7 +109,7 @@ a, button { -webkit-tap-highlight-color: rgb(244 180 0 / .2); }
 }
 .issue-feature-cover img {
   z-index: 1;
-  outline: 1px solid rgb(255 242 215 / .23);
+  outline: 1px solid rgb(0 0 53 / .09);
   outline-offset: -1px;
 }
 .issue-feature-cover[data-format="Tabloid"] {
@@ -143,7 +143,6 @@ a, button { -webkit-tap-highlight-color: rgb(244 180 0 / .2); }
   background: repeating-linear-gradient(#d3c1a4 0 1px, #887967 1px 2px, #e7d6b8 2px 3px);
 }
 .issue-feature-cover[data-format="Literary Folio"] img { border-radius: 2% 0 0 2%; }
-.issue-feature-cover .issue-cover-fallback { color: #eee9f6; }
 .issue-cover-fallback { padding: 1rem; color: var(--issue-muted); font-size: .8125rem; line-height: 1.6; text-align: center; }
 .issue-feature-copy { min-width: 0; }
 .issue-feature h2 { font-size: clamp(2rem, 3.5vw, 3rem); line-height: 1.14; letter-spacing: -.025em; }
