@@ -4,36 +4,48 @@ import { Article } from '../../../../models/article.model';
 import { FeaturedSection } from './featured-section';
 
 describe('FeaturedSection', () => {
+  const lead = { id: 'lead', title: 'Lead', slug: 'lead' } as Article;
+  const second = { id: 'second', title: 'Second story', slug: 'second' } as Article;
+
   beforeEach(() => {
     TestBed.configureTestingModule({ imports: [FeaturedSection], providers: [provideRouter([])] });
   });
 
-  it('renders the first article as the lead with the remaining stories linked in feed order', () => {
+  it('updates the preview and pressed state when a headline is selected', () => {
     const fixture = TestBed.createComponent(FeaturedSection);
-    const articles = ['lead', 'second', 'third'].map(id => ({ id, title: id, slug: id }) as Article);
-    fixture.componentRef.setInput('articles', articles);
+    fixture.componentRef.setInput('articles', [lead, second]);
     fixture.detectChanges();
     const section: HTMLElement = fixture.nativeElement;
+    const buttons = section.querySelectorAll<HTMLButtonElement>('.featured-stories button');
+    const previewLink = section.querySelector('.featured-read');
 
-    expect(section.querySelector('.featured-lead h3 a')?.getAttribute('href')).toBe('/article/lead');
-    expect(Array.from(section.querySelectorAll('.featured-stories a'), link => link.getAttribute('href')))
-      .toEqual(['/article/second', '/article/third']);
-    expect(section.querySelector('button')).toBeNull();
+    expect(previewLink?.getAttribute('href')).toBe('/article/lead');
+    expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
+
+    buttons[1].click();
+    fixture.detectChanges();
+
+    expect(previewLink?.getAttribute('href')).toBe('/article/second');
+    expect(buttons[0].getAttribute('aria-pressed')).toBe('false');
+    expect(buttons[1].getAttribute('aria-pressed')).toBe('true');
+
+    fixture.componentRef.setInput('articles', [lead, { ...second, title: 'Updated title' }]);
+    fixture.detectChanges();
+    expect(section.querySelector('#featured-preview-heading')?.textContent).toBe('Updated title');
+
+    fixture.componentRef.setInput('articles', [lead]);
+    fixture.detectChanges();
+    expect(previewLink?.getAttribute('href')).toBe('/article/lead');
+    expect(section.querySelector('.featured-supporting')).toBeNull();
   });
 
-  it('shows the empty state and omits the supporting column for a single article', () => {
+  it('shows a message when no featured articles are available', () => {
     const fixture = TestBed.createComponent(FeaturedSection);
-    const section: HTMLElement = fixture.nativeElement;
     fixture.componentRef.setInput('articles', []);
     fixture.detectChanges();
+    const section: HTMLElement = fixture.nativeElement;
 
     expect(section.querySelector('.pub-empty')?.textContent).toContain('No featured stories yet.');
-    expect(section.querySelector('.featured-spread')).toBeNull();
-
-    fixture.componentRef.setInput('articles', [{ id: 'lead', title: 'Lead', slug: 'lead' } as Article]);
-    fixture.detectChanges();
-
-    expect(section.querySelector('.featured-lead app-image-placeholder')).not.toBeNull();
-    expect(section.querySelector('.featured-supporting')).toBeNull();
+    expect(section.querySelector('#featured-preview')).toBeNull();
   });
 });

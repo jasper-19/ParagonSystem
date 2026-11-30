@@ -14,6 +14,7 @@
 
 .featured-spread--single { grid-template-columns: minmax(0, 1fr); }
 .featured-spread--single .featured-lead { width: min(100%, 54rem); }
+.featured-lead { scroll-margin-top: 5rem; }
 .featured-media { margin: 0; }
 
 .featured-image-link {
@@ -92,24 +93,49 @@
 }
 
 .featured-stories { margin: 0; padding: 0; list-style: none; }
-.featured-stories li { padding-block: 1.125rem; }
 .featured-stories li + li { border-top: 1px solid var(--pub-rule); }
 
-.featured-stories h4 {
-  margin-top: .625rem;
-  font: 700 clamp(1.125rem, 1.9vw, 1.625rem)/1.2 var(--font-serif);
+.featured-stories button {
+  display: grid;
+  grid-template-columns: 2ch minmax(0, 1fr);
+  align-items: baseline;
+  gap: .875rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 1.125rem .25rem 1.125rem 0;
+  color: var(--pub-ink);
+  text-align: start;
+  cursor: pointer;
+}
+
+.featured-story-number {
+  color: var(--pub-muted);
+  font-size: .75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.featured-story-title {
+  font: 700 clamp(1.125rem, 1.75vw, 1.5rem)/1.25 var(--font-serif);
   letter-spacing: -.02em;
   text-wrap: pretty;
   overflow-wrap: anywhere;
 }
 
+.featured-stories button[aria-pressed='true'] .featured-story-title {
+  text-decoration: underline 2px var(--pub-gold);
+  text-underline-offset: .25em;
+}
+
+.featured-preview-jump { display: none; }
+
 @media (hover: hover) {
-  .featured-spread :is(h3, h4) a:hover {
+  .featured-copy h3 a:hover {
     text-decoration: underline 2px var(--pub-gold);
     text-underline-offset: .15em;
   }
 
   .featured-read:hover span { text-decoration-color: var(--pub-ink); }
+  .featured-stories button:hover { background: #f7f6f2; }
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
@@ -122,4 +148,13 @@
   .featured-image-link { aspect-ratio: 3 / 2; }
   .featured-copy h3 { font-size: clamp(1.875rem, 6.4vw, 2.75rem); }
   .featured-supporting { padding-inline-start: 0; border-inline-start: 0; }
+  .featured-preview-jump {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: .875rem;
+    font-weight: 700;
+    text-decoration: underline 2px var(--pub-gold);
+    text-underline-offset: .3em;
+  }
 }
