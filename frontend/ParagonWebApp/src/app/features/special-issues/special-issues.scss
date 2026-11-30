@@ -46,7 +46,7 @@ a, button { -webkit-tap-highlight-color: rgb(244 180 0 / .2); }
 .issue-cover-object {
   position: relative;
   transform: perspective(52rem) rotateZ(var(--cover-roll)) rotateX(var(--cover-pitch)) rotateY(var(--cover-yaw));
-  filter: drop-shadow(var(--cover-shadow, 2px 4px 4px rgb(0 0 53 / .25)));
+  filter: drop-shadow(2px 4px 4px rgb(0 0 53 / .25));
 }
 .issue-cover-object::before {
   content: "";
@@ -65,29 +65,58 @@ a, button { -webkit-tap-highlight-color: rgb(244 180 0 / .2); }
   object-fit: contain;
 }
 .issue-feature-cover {
+  position: relative;
   --cover-width: 76cqw;
   --cover-height: 76cqh;
-  --cover-shadow: 13px 22px 16px rgb(0 0 20 / .73);
-  --paper-depth: 4px;
+  --paper-depth: 5px;
   --cover-roll: -6deg;
   --cover-pitch: 8deg;
   --cover-yaw: -10deg;
   height: clamp(24rem, 37vw, 31rem);
-  background: radial-gradient(ellipse at 32% 24%, #434064 0%, #191940 45%, var(--issue-ink) 80%, #07071e 100%);
+  background: radial-gradient(ellipse at 29% 20%, #484765, #202146 38%, var(--issue-ink) 73%, #06061e);
+}
+.issue-feature-cover:has(.issue-cover-object)::before {
+  content: "";
+  position: absolute;
+  inset: 75% 17% 9% 24%;
+  background: radial-gradient(ellipse, rgb(2 2 20 / .9), transparent 69%);
+  transform: rotate(-7deg);
+  pointer-events: none;
+}
+.issue-feature-cover .issue-cover-object {
+  filter: drop-shadow(7px 12px 12px rgb(2 2 20 / .48));
+}
+.issue-feature-cover .issue-cover-object::before,
+.issue-feature-cover .issue-cover-object::after {
+  position: absolute;
+  border-radius: 0;
+  pointer-events: none;
+}
+.issue-feature-cover .issue-cover-object::before {
+  inset: 0 auto 0 calc(100% - .5px);
+  width: var(--paper-depth);
+  transform-origin: left;
+  transform: skewY(45deg);
+  background: linear-gradient(90deg, #fbefdb, #a89983);
 }
 .issue-feature-cover .issue-cover-object::after {
   content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  box-shadow: inset 0 1px rgb(255 235 191 / .55);
+  inset: calc(100% - .5px) 0 auto 0;
+  height: var(--paper-depth);
+  transform-origin: top;
+  transform: skewX(45deg);
+  background: linear-gradient(#d9cbb4, #776c62);
+}
+.issue-feature-cover img {
+  z-index: 1;
+  outline: 1px solid rgb(255 242 215 / .23);
+  outline-offset: -1px;
 }
 .issue-feature-cover[data-format="Tabloid"] {
   --paper-depth: 4px;
   --cover-roll: -8deg;
   --cover-pitch: 14deg;
   --cover-yaw: -12deg;
-  --paper-edge: linear-gradient(135deg, #f8e9cd, #b0a594);
 }
 .issue-feature-cover[data-format="Tabloid"] img { border-radius: 0 0 2% 1%; }
 .issue-feature-cover[data-format="Newsletter"] {
@@ -106,10 +135,12 @@ a, button { -webkit-tap-highlight-color: rgb(244 180 0 / .2); }
   --cover-roll: -13deg;
   --cover-pitch: 14deg;
   --cover-yaw: -22deg;
-  --paper-edge: repeating-linear-gradient(0deg, #a79b8d 0 1px, #efe1c7 1px 3px);
+}
+.issue-feature-cover[data-format="Literary Folio"] .issue-cover-object::before {
+  background: repeating-linear-gradient(90deg, #e7d6b8 0 1px, #b1a18b 1px 2px, #f4e6cf 2px 3px);
 }
 .issue-feature-cover[data-format="Literary Folio"] .issue-cover-object::after {
-  background: linear-gradient(90deg, rgb(0 0 30 / .35), transparent 7%);
+  background: repeating-linear-gradient(#d3c1a4 0 1px, #887967 1px 2px, #e7d6b8 2px 3px);
 }
 .issue-feature-cover[data-format="Literary Folio"] img { border-radius: 2% 0 0 2%; }
 .issue-feature-cover .issue-cover-fallback { color: #eee9f6; }
@@ -173,7 +204,6 @@ a, button { -webkit-tap-highlight-color: rgb(244 180 0 / .2); }
     --cover-roll: -4deg;
     --cover-pitch: 6deg;
     --cover-yaw: -8deg;
-    --cover-shadow: 8px 14px 12px rgb(0 0 20 / .73);
   }
   .issue-feature-cover[data-format="Literary Folio"] {
     --cover-roll: -7deg;
