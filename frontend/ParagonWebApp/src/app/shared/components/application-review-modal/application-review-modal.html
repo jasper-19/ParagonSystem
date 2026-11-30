@@ -1,7 +1,7 @@
 <ng-container *ngIf="application as app">
 
 <div
-  class="application-review-overlay fixed inset-0 z-9999
+  class="paragon-modal-backdrop application-review-overlay fixed inset-0 z-9999
        flex items-end justify-center
        bg-slate-950/70 backdrop-blur-sm
        animate-in fade-in
@@ -20,7 +20,7 @@
     role="dialog"
     aria-modal="true"
     aria-labelledby="application-review-title"
-    class="application-review relative flex max-h-[94dvh]
+    class="paragon-modal application-review relative flex max-h-[94dvh]
            w-full max-w-3xl flex-col
            overflow-hidden bg-white
            shadow-2xl
@@ -42,7 +42,7 @@
 
       <!-- Header with Background -->
       <header
-        class="application-review__header relative z-10 shrink-0
+        class="paragon-modal-header paragon-modal-header--navy application-review__header relative z-10 shrink-0
               bg-linear-to-br
               from-[#000035]
               via-[#001f5c]
@@ -83,7 +83,7 @@
             #closeButton
             type="button"
             (click)="requestClose()"
-            class="inline-flex h-11 w-11 shrink-0
+            class="paragon-modal-close inline-flex h-11 w-11 shrink-0
                   items-center justify-center
                   rounded-xl border border-white/10
                   bg-white/10 text-white
@@ -833,7 +833,7 @@
 
         <footer
           *ngIf="isInterviewed(app)"
-          class="application-review__footer shrink-0 border-t border-slate-200
+          class="paragon-modal-footer application-review__footer shrink-0 border-t border-slate-200
                 bg-white/95 px-4 pt-3
                 pb-[calc(0.75rem+env(safe-area-inset-bottom))]
                 backdrop-blur

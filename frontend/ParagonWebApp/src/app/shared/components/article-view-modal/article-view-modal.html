@@ -1,10 +1,10 @@
 @if (loading || errorMessage || article) {
-  <div class="article-modal-backdrop" (click)="close.emit()">
-    <div #modalPanel tabindex="-1" role="dialog" aria-modal="true" class="article-modal-panel"
+  <div class="paragon-modal-backdrop article-modal-backdrop" (click)="close.emit()">
+    <div #modalPanel tabindex="-1" role="dialog" aria-modal="true" class="paragon-modal article-modal-panel"
       [attr.aria-labelledby]="loading ? 'article-modal-loading-title' : errorMessage ? 'article-modal-error-title' : 'article-modal-title'"
       [attr.aria-describedby]="errorMessage && !loading ? 'article-modal-error-message' : null"
       (click)="$event.stopPropagation()">
-      <header class="article-modal-heading">
+      <header class="paragon-modal-header article-modal-heading">
         <div class="article-modal-title-block">
           @if (loading) { <h3 id="article-modal-loading-title">Loading article details...</h3> }
           @else if (errorMessage) { <h3 id="article-modal-error-title">Unable to load article</h3> }
@@ -16,7 +16,7 @@
             </div>
           }
         </div>
-        <button #closeButton type="button" (click)="close.emit()" class="article-modal-close" aria-label="Close article details">
+        <button #closeButton type="button" (click)="close.emit()" class="paragon-modal-close article-modal-close" aria-label="Close article details">
           <svg aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" d="M6 18L18 6M6 6l12 12" /></svg>
         </button>
       </header>
@@ -51,7 +51,7 @@
           </section>
         </div>
       }
-      <footer class="article-modal-footer"><button type="button" (click)="close.emit()">Close</button></footer>
+      <footer class="paragon-modal-footer article-modal-footer"><button type="button" (click)="close.emit()">Close</button></footer>
     </div>
   </div>
 }

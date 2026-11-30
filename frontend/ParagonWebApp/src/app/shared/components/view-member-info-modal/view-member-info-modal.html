@@ -1,7 +1,7 @@
 <ng-container *ngIf="isOpen() && member()">
 
   <div
-    class="member-info-overlay fixed inset-0 z-9999
+    class="paragon-modal-backdrop member-info-overlay fixed inset-0 z-9999
           flex items-end justify-center
           bg-slate-950/70
           backdrop-blur-sm
@@ -14,7 +14,7 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="view-member-title"
-      class="member-info relative flex max-h-[94dvh]
+      class="paragon-modal member-info relative flex max-h-[94dvh]
             w-full max-w-md flex-col
             overflow-hidden bg-white
             shadow-2xl
@@ -30,7 +30,7 @@
       <!-- ==================== -->
 
         <header
-          class="member-info__header relative z-10 shrink-0
+          class="paragon-modal-header paragon-modal-header--navy member-info__header relative z-10 shrink-0
                 bg-linear-to-br
                 from-[#000035]
                 via-[#001f5c]
@@ -43,7 +43,7 @@
             #closeButton
             type="button"
             (click)="close()"
-            class="absolute right-3 top-3
+            class="paragon-modal-close absolute right-3 top-3
                   inline-flex h-11 w-11
                   items-center justify-center
                   rounded-xl border border-white/10

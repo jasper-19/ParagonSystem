@@ -1,11 +1,11 @@
-<div class="search-backdrop" (click)="onBackdropClick()">
-  <section #dialogPanel class="search-dialog" role="dialog" aria-modal="true"
+<div class="paragon-modal-backdrop search-backdrop" (click)="onBackdropClick()">
+  <section #dialogPanel class="paragon-modal search-dialog" role="dialog" aria-modal="true"
     aria-labelledby="search-dialog-title" aria-describedby="search-dialog-description"
     (click)="$event.stopPropagation()">
-    <header class="search-header">
+    <header class="paragon-modal-header paragon-modal-header--navy search-header">
       <div class="search-heading">
         <h2 id="search-dialog-title">Find your next article</h2>
-        <button type="button" class="icon-button close-search" (click)="closeModal()" aria-label="Close search">
+        <button type="button" class="paragon-modal-close icon-button close-search" (click)="closeModal()" aria-label="Close search">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
         </button>
       </div>
@@ -74,7 +74,7 @@
       </div>
     </div>
 
-    <footer class="search-footer">
+    <footer class="paragon-modal-footer search-footer">
       <p>Search titles, tags, authors, photographers, and contributors.</p>
       <span><kbd>Esc</kbd> to close</span>
     </footer>

@@ -14,9 +14,6 @@
     > div > div:first-child { width: 72px; height: 72px; border: 1px solid #68688b; box-shadow: none; }
     h3 { font-size: 22px; font-weight: 600; line-height: 1.3; letter-spacing: -0.02em; overflow-wrap: anywhere; }
     p { font-size: 13px; color: #d6daed; }
-    button { border: 1px solid #68688b; border-radius: 4px; background: transparent; }
-    button:hover { background: #25255a; }
-    button:focus-visible { outline-color: #f4b400; }
   }
 
   .member-info__body { padding: 8px 20px 20px; scrollbar-width: thin; scrollbar-color: #a4acba #f3f5f7; }

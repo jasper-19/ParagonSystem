@@ -1,7 +1,7 @@
 <ng-container *ngIf="log">
   <!-- Backdrop -->
   <div
-    class="activity-dialog-backdrop fixed inset-0 z-9999
+    class="paragon-modal-backdrop activity-dialog-backdrop fixed inset-0 z-9999
            flex items-end justify-center
            bg-black/60
            backdrop-blur-sm
@@ -18,7 +18,7 @@
       aria-describedby="activity-log-dialog-description"
       tabindex="-1"
       (keydown)="onDialogKeydown($event)"
-      class="activity-dialog flex max-h-[100dvh]
+      class="paragon-modal activity-dialog flex max-h-[100dvh]
              w-full flex-col
              overflow-hidden
              rounded-t-2xl bg-white
@@ -29,7 +29,7 @@
     >
       <!-- Header -->
       <header
-        class="relative shrink-0
+        class="paragon-modal-header paragon-modal-header--navy relative shrink-0
                bg-linear-to-br
                from-[#000035]
                via-[#001f5c]
@@ -97,7 +97,7 @@
             #closeButton
             type="button"
             (click)="onClose()"
-            class="inline-flex h-11 w-11
+            class="paragon-modal-close inline-flex h-11 w-11
                    shrink-0 items-center
                    justify-center
                    rounded-xl border
@@ -393,7 +393,7 @@
 
       <!-- Footer -->
       <footer
-        class="shrink-0 border-t
+        class="paragon-modal-footer shrink-0 border-t
                border-slate-200
                bg-white px-4 py-3
                sm:flex sm:justify-end

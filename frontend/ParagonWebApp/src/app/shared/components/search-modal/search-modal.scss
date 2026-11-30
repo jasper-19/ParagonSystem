@@ -10,12 +10,7 @@ svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-
 .search-heading h2 { margin: 0; font: 400 2rem/1.2 var(--font-serif); text-wrap: balance; }
 #search-dialog-description { margin: .25rem 0 1.25rem; color: #c4c4d2; font-size: .8125rem; line-height: 1.6; }
 .icon-button { display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; flex-shrink: 0; background: transparent; border: 0; }
-.close-search { margin-right: -.75rem; color: white; }
-@media (hover: hover) {
-  .close-search:hover { color: var(--search-gold); }
-}
-.close-search:focus-visible { outline-color: var(--search-gold); }
-.search-field { display: flex; align-items: center; gap: .875rem; min-height: 3.5rem; padding-inline: 1rem .25rem; border: 1px solid white; background: white; color: var(--search-ink); }
+.search-field { display: flex; align-items: center; gap: .875rem; min-height: 3.5rem; padding-inline: 1rem .25rem; border: 1px solid white; border-radius: 10px; background: white; color: var(--search-ink); }
 .search-field:focus-within { outline: 2px solid var(--search-gold); outline-offset: 3px; }
 .search-field > svg { flex-shrink: 0; color: var(--search-muted); }
 .search-field input { min-width: 0; width: 100%; min-height: 3.25rem; padding: .75rem 0; border: 0; outline: 0; border-radius: 0; background: white; color: var(--search-ink); font-size: 1rem; caret-color: var(--search-ink); }

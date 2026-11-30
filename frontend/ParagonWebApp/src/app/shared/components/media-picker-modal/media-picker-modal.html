@@ -1,9 +1,9 @@
 @if (isOpen) {
-<div class="mp-backdrop" (mousedown)="onBackdropClick($event)">
-  <section #dialogContainer class="mp-dialog" role="dialog" aria-modal="true" [attr.aria-labelledby]="dialogTitleId" tabindex="-1" (keydown)="onDialogKeydown($event)">
-    <header class="mp-header">
-      <div><p class="mp-eyebrow">Media library</p><h2 [id]="dialogTitleId">{{ title }}</h2><p>Choose an image for your publication, or upload a new one.</p></div>
-      <button type="button" class="mp-icon-button" aria-label="Close media picker" (click)="onClose()"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<div class="paragon-modal-backdrop mp-backdrop" (mousedown)="onBackdropClick($event)">
+  <section #dialogContainer class="paragon-modal mp-dialog" role="dialog" aria-modal="true" [attr.aria-labelledby]="dialogTitleId" tabindex="-1" (keydown)="onDialogKeydown($event)">
+    <header class="paragon-modal-header mp-header">
+      <div><h2 [id]="dialogTitleId">{{ title }}</h2><p>Choose an image for your publication, or upload a new one.</p></div>
+      <button type="button" class="paragon-modal-close mp-icon-button" aria-label="Close media picker" (click)="onClose()"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </header>
     <div class="mp-toolbar">
       <label class="mp-search"><span>Search library</span><div><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input #searchInput type="search" [ngModel]="searchTerm()" (ngModelChange)="onSearchChange($event)" placeholder="Search images by name" /></div></label>
@@ -30,7 +30,7 @@
       </div>
       <aside class="mp-details" aria-label="Selected image details"><h3>Image details</h3>@if (selectedMedia()) { <ng-container *ngTemplateOutlet="imageDetails" /> } @else { <div class="mp-details-empty"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8" cy="8" r="1"/><path d="m3 17 6-6 4 4 3-3 5 5"/></svg><h4>No image selected</h4><p>Select an image to preview it and check its details.</p></div> }</aside>
     </div>
-    <footer class="mp-footer">
+    <footer class="paragon-modal-footer mp-footer">
       <div class="mp-selection" aria-live="polite">@if (selectedMedia(); as media) { <span>1 image selected</span><strong [title]="media.fileName">{{ media.fileName }}</strong> } @else { <span>No image selected</span><p>Choose one image to continue.</p> }</div>
       <div class="mp-actions"><button type="button" class="mp-button" (click)="onClose()">Cancel</button><button type="button" class="mp-button mp-primary" (click)="onConfirmSelection()" [disabled]="!selectedMedia() || isSubmitting()">Use selected image</button></div>
     </footer>

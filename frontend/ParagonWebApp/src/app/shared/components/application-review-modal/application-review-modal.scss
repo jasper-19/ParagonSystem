@@ -19,8 +19,6 @@
     h3 + div { margin-top: 10px; }
     h3 + div > div { padding: 0; border: 0; border-radius: 0; background: transparent; backdrop-filter: none; color: #d6daed; }
     h3 + div span { font-size: 13px; }
-    button { border-color: #5d5d80; border-radius: 4px; background: transparent; }
-    button:hover { background: #25255a; }
   }
 
   .application-review__progress {
@@ -135,7 +133,7 @@
   .application-review__header button:focus-visible { outline-color: #f4b400; }
   a { text-underline-offset: 3px; }
   [role='alert'] { border-radius: 4px; font-size: 13px; }
-  .application-review__footer { background: #fff; backdrop-filter: none; padding-top: 16px; animation: none; }
+  .application-review__footer { backdrop-filter: none; padding-top: 16px; animation: none; }
   ::selection { color: #000035; background: #f8d979; }
 }
 

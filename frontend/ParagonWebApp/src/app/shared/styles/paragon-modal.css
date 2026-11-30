@@ -1,0 +1,127 @@
+/* Opt-in chrome for shared dialogs. Individual dialogs own sizing and scrolling. */
+.paragon-modal-backdrop:has(> .paragon-modal) {
+  --modal-ink: #000035;
+  --modal-paper: #fcfbf8;
+  --modal-rule: #e5e2db;
+  --modal-gold: #f4b400;
+  background: rgb(6 7 30 / 60%);
+}
+
+.paragon-modal-backdrop > .paragon-modal[aria-modal="true"] {
+  border: 0;
+  border-radius: 16px;
+  box-shadow: 0 28px 84px rgb(0 0 35 / 30%), 0 8px 24px rgb(0 0 35 / 14%);
+  caret-color: var(--modal-ink);
+}
+
+.paragon-modal:is(.role-dialog, .si-dialog)[aria-modal="true"] {
+  overflow: hidden;
+}
+
+.paragon-modal ::selection {
+  color: #000035;
+  background: #ffdf77;
+}
+
+.paragon-modal > .paragon-modal-header[class] {
+  border-bottom: 1px solid var(--modal-rule);
+  background: var(--modal-paper);
+  color: var(--modal-ink);
+}
+
+.paragon-modal > .paragon-modal-header--navy[class] {
+  border-bottom: 2px solid var(--modal-gold);
+  background: var(--modal-ink);
+  color: white;
+}
+
+.paragon-modal-header :is(h2, h3):first-child {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  letter-spacing: -.025em;
+}
+
+.paragon-modal .paragon-modal-footer[class] {
+  border-top-color: var(--modal-rule);
+  background: var(--modal-paper);
+}
+
+.paragon-modal button.paragon-modal-close[aria-label] {
+  --close-ink: var(--modal-ink);
+  --close-surface: white;
+  --close-edge: #dedde6;
+  --close-hover: #eeeef6;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--close-edge);
+  border-radius: 10px;
+  color: var(--close-ink);
+  background: var(--close-surface);
+}
+
+.paragon-modal-header--navy button.paragon-modal-close[aria-label] {
+  --close-ink: white;
+  --close-surface: rgb(255 255 255 / 8%);
+  --close-edge: rgb(255 255 255 / 24%);
+  --close-hover: rgb(255 255 255 / 17%);
+}
+
+.paragon-modal button.paragon-modal-close[aria-label]:hover {
+  background: var(--close-hover);
+  color: var(--close-ink);
+}
+
+.paragon-modal button.paragon-modal-close[aria-label]:focus-visible {
+  outline: 2px solid var(--modal-ink);
+  outline-offset: 2px;
+}
+
+.paragon-modal .paragon-modal-header--navy button.paragon-modal-close:focus-visible {
+  outline-color: var(--modal-gold);
+}
+
+.paragon-modal-backdrop > .paragon-modal.action-dialog {
+  max-width: 440px;
+  padding: 28px clamp(20px, 5vw, 32px);
+  text-align: start;
+}
+
+.paragon-modal.action-dialog .action-dialog-icon {
+  margin-inline: 0;
+}
+
+.paragon-modal.action-dialog .action-dialog-title {
+  text-wrap: balance;
+}
+
+.paragon-modal.action-dialog .action-dialog-actions {
+  margin-top: 24px;
+}
+
+.paragon-modal.action-dialog .action-dialog-button {
+  background: var(--modal-ink);
+  border-color: var(--modal-ink);
+  color: white;
+}
+
+.paragon-modal.action-dialog .action-dialog-button:hover {
+  background: #232359;
+}
+
+@media (max-width: 639px) {
+  .paragon-modal-backdrop > .paragon-modal:not(.action-dialog)[aria-modal="true"] {
+    border-radius: var(--modal-mobile-radius, 16px 16px 0 0);
+  }
+
+  .paragon-modal-backdrop > .search-dialog.paragon-modal {
+    --modal-mobile-radius: 0;
+  }
+
+  .paragon-modal-backdrop > :is(.mp-dialog, .role-dialog, .si-dialog).paragon-modal {
+    --modal-mobile-radius: 14px;
+  }
+}
