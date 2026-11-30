@@ -1,11 +1,12 @@
 import { Component, Input, Output, EventEmitter, OnChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActionDialog } from '../../../../../../shared/directives/action-dialog';
 
 @Component({
   selector: 'app-edit-personal-info-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ActionDialog],
   templateUrl: './edit-personal-info-modal.html'
 })
 export class EditPersonalInfoModal implements OnChanges {

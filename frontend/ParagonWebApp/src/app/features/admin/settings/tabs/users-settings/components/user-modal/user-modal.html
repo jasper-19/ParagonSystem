@@ -1,23 +1,28 @@
 @if (isOpen) {
   <div
-    class="settings-user-overlay fixed inset-0 z-70 flex items-end justify-center overscroll-contain bg-[#000035]/65 p-0 sm:items-center sm:p-4"
+    class="paragon-modal-backdrop settings-user-overlay fixed inset-0 z-70 flex items-end justify-center overscroll-contain bg-[#000035]/65 p-0 sm:items-center sm:p-4"
     role="presentation"
     (click)="onClose()"
   >
     <section
       #dialog
-      class="max-h-[calc(100dvh-1rem)] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-2xl bg-white shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl"
+      class="paragon-modal max-h-[calc(100dvh-1rem)] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-2xl bg-white shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl"
       role="dialog"
       aria-modal="true"
       aria-labelledby="create-admin-title"
       aria-describedby="create-admin-description"
       (click)="$event.stopPropagation()"
     >
-      <header class="sticky top-0 z-10 border-b border-slate-200 bg-[#000035] p-5 text-white sm:p-6">
-        <h3 id="create-admin-title" class="mt-2 text-xl font-bold">Add administrator</h3>
-        <p id="create-admin-description" class="mt-2 text-sm leading-6 text-white/65">
-          Link a secure system account to an active editorial-board staff member.
-        </p>
+      <header class="paragon-modal-header paragon-modal-header--navy sticky top-0 z-10 flex items-start justify-between gap-4 p-5 sm:p-6">
+        <div class="min-w-0">
+          <h3 id="create-admin-title" class="mt-2 text-xl font-bold">Add administrator</h3>
+          <p id="create-admin-description" class="mt-2 text-sm leading-6 text-white/65">
+            Link a secure system account to an active editorial-board staff member.
+          </p>
+        </div>
+        <button type="button" class="paragon-modal-close" aria-label="Close add administrator dialog" [disabled]="isSubmitting()" (click)="onClose()">
+          <svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
       </header>
 
       <form [formGroup]="form" (ngSubmit)="submit()" class="p-5 sm:p-6" novalidate>
@@ -105,7 +110,7 @@
           </p>
         }
 
-        <div class="sticky bottom-0 -mx-5 -mb-5 mt-6 flex flex-col-reverse gap-3 border-t border-slate-200 bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:static sm:m-0 sm:mt-6 sm:flex-row sm:justify-end sm:border-0 sm:p-0">
+        <div class="paragon-modal-footer sticky bottom-0 -mx-5 -mb-5 mt-6 flex flex-col-reverse gap-3 border-t border-slate-200 bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:static sm:m-0 sm:mt-6 sm:flex-row sm:justify-end sm:border-0 sm:p-0">
           <button
             type="button"
             class="min-h-12 touch-manipulation rounded-xl border border-slate-300 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2"

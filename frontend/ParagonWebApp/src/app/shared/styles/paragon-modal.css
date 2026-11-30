@@ -1,5 +1,5 @@
 /* Opt-in chrome for shared dialogs. Individual dialogs own sizing and scrolling. */
-.paragon-modal-backdrop:has(> .paragon-modal) {
+.paragon-modal-backdrop:has(> .paragon-modal[aria-modal="true"]) {
   --modal-ink: #000035;
   --modal-paper: #fcfbf8;
   --modal-rule: #e5e2db;
@@ -80,40 +80,42 @@
   outline-offset: 2px;
 }
 
-.paragon-modal .paragon-modal-header--navy button.paragon-modal-close:focus-visible {
+.paragon-modal .paragon-modal-header--navy button.paragon-modal-close[aria-label]:focus-visible {
   outline-color: var(--modal-gold);
 }
 
-.paragon-modal-backdrop > .paragon-modal.action-dialog {
+.paragon-modal-backdrop > .paragon-modal.paragon-modal-feedback {
   max-width: 440px;
   padding: 28px clamp(20px, 5vw, 32px);
   text-align: start;
 }
 
-.paragon-modal.action-dialog .action-dialog-icon {
+.paragon-modal.paragon-modal-feedback[aria-modal="true"] .paragon-modal-feedback-icon {
   margin-inline: 0;
 }
 
-.paragon-modal.action-dialog .action-dialog-title {
+.paragon-modal.paragon-modal-feedback[aria-modal="true"] .paragon-modal-feedback-title {
+  padding-inline: 0;
+  color: var(--modal-ink);
   text-wrap: balance;
 }
 
-.paragon-modal.action-dialog .action-dialog-actions {
+.paragon-modal.paragon-modal-feedback[aria-modal="true"] .paragon-modal-feedback-actions {
   margin-top: 24px;
 }
 
-.paragon-modal.action-dialog .action-dialog-button {
+.paragon-modal.paragon-modal-feedback[aria-modal="true"] .paragon-modal-feedback-button {
   background: var(--modal-ink);
   border-color: var(--modal-ink);
   color: white;
 }
 
-.paragon-modal.action-dialog .action-dialog-button:hover {
+.paragon-modal.paragon-modal-feedback[aria-modal="true"] .paragon-modal-feedback-button:hover {
   background: #232359;
 }
 
 @media (max-width: 639px) {
-  .paragon-modal-backdrop > .paragon-modal:not(.action-dialog)[aria-modal="true"] {
+  .paragon-modal-backdrop > .paragon-modal:not(.paragon-modal-feedback)[aria-modal="true"] {
     border-radius: var(--modal-mobile-radius, 16px 16px 0 0);
   }
 

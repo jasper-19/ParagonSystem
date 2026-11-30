@@ -135,8 +135,8 @@
   .join-loading { min-height: 28rem; padding-block: 5rem; }
   .join-loading h1 { font: 400 3rem/1.2 var(--font-serif); }
   .join-loading p { margin-top: 1.5rem; color: var(--join-muted); }
-  .join-dialog-backdrop { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgb(0 0 35 / .35); }
-  .join-feedback-dialog { position: relative; width: min(100%, 28rem); max-height: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; padding: 2rem clamp(1.25rem, 5vw, 2.5rem); border: 1px solid #e6e6ed; border-radius: 1rem; background: white; outline: 0; box-shadow: 0 16px 48px rgb(0 0 35 / .12); text-align: center; font-family: 'Segoe UI', Helvetica, Arial, sans-serif; scrollbar-color: #9292a4 #f7f6f2; scrollbar-width: thin; }
+  :where(.join-dialog-backdrop) { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgb(0 0 35 / .35); }
+  :where(.join-feedback-dialog) { position: relative; width: min(100%, 28rem); max-height: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; padding: 2rem clamp(1.25rem, 5vw, 2.5rem); border: 1px solid #e6e6ed; border-radius: 1rem; background: white; outline: 0; box-shadow: 0 16px 48px rgb(0 0 35 / .12); text-align: center; font-family: 'Segoe UI', Helvetica, Arial, sans-serif; scrollbar-color: #9292a4 #f7f6f2; scrollbar-width: thin; }
   .join-feedback-icon { display: grid; place-items: center; width: 3rem; height: 3rem; margin: 0 auto 1rem; border-radius: .75rem; background: #f0f0f7; color: var(--join-ink); }
   .join-feedback-icon svg { width: 1.5rem; height: 1.5rem; }
   .join-feedback-icon.is-success { background: #dcfce7; color: #15803d; }
