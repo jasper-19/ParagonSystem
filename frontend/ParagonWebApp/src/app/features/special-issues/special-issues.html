@@ -30,9 +30,9 @@
       } @else {
         @if (latestIssue; as issue) {
           <article class="issue-feature">
-            <a class="issue-feature-cover issue-cover" [routerLink]="['/special-issues', issue.slug]" [attr.aria-label]="'Read ' + issue.title">
+            <a class="issue-feature-cover issue-cover" [attr.data-format]="issue.type" [routerLink]="['/special-issues', issue.slug]" [attr.aria-label]="'Read ' + issue.title">
               @if (issue.coverImage && !failedCovers.has(issue.id)) {
-                <img [src]="issue.coverImage" [alt]="issue.title" fetchpriority="high" (error)="onCoverError(issue)" />
+                <span class="issue-cover-object"><img [src]="issue.coverImage" alt="" fetchpriority="high" (error)="onCoverError(issue)" /></span>
               } @else { <span class="issue-cover-fallback">Cover unavailable</span> }
             </a>
             <div class="issue-feature-copy">
@@ -62,9 +62,9 @@
                 <div class="issue-year-list">
                   @for (issue of getIssuesByYear(year); track issue.id) {
                     <article class="issue-row">
-                      <a class="issue-row-cover issue-cover" [routerLink]="['/special-issues', issue.slug]" [attr.aria-label]="'Read ' + issue.title">
+                      <a class="issue-row-cover issue-cover" [attr.data-format]="issue.type" [routerLink]="['/special-issues', issue.slug]" [attr.aria-label]="'Read ' + issue.title">
                         @if (issue.coverImage && !failedCovers.has(issue.id)) {
-                          <img [src]="issue.coverImage" [alt]="issue.title" loading="lazy" (error)="onCoverError(issue)" />
+                          <span class="issue-cover-object"><img [src]="issue.coverImage" alt="" loading="lazy" (error)="onCoverError(issue)" /></span>
                         } @else { <span class="issue-cover-fallback">Cover unavailable</span> }
                       </a>
                       <div class="issue-row-copy">
