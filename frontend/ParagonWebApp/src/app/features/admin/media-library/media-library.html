@@ -1,50 +1,19 @@
-<div
-  class="media-workspace flex min-w-0 flex-col gap-6
-         bg-(--color-background-tertiary)
-         xl:flex-row xl:items-start"
->
-
+<div class="media-workspace">
+  <header class="media-heading">
+    <h1 id="media-library-title">Media Library</h1>
+    <p>Manage images currently used by published articles.</p>
+  </header>
   <!-- Media Grid Section -->
-  <main
+  <section
     aria-labelledby="media-library-title"
-    class="flex min-w-0 flex-1 flex-col gap-6 pb-6
-          sm:gap-8"
+    class="media-catalog"
   >
 
-    <!-- Header -->
-    <div class="flex flex-col gap-6">
-
-      <!-- Top Row -->
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div class="space-y-2">
-          <h1
-            id="media-library-title"
-            class="text-2xl font-bold tracking-tight
-                  text-[#000035] sm:text-3xl"
-          >
-            Media Library
-          </h1>
-          <p class="max-w-2xl text-sm text-slate-600 sm:text-base">
-            Manage images currently used by published articles.
-          </p>
-        </div>
-      </div>
-
-    </div>
-
-    <!-- Search + Upload -->
-    <div
-      class="media-toolbar flex min-w-0 flex-col gap-3
-            rounded-2xl border border-slate-200
-            bg-white p-3 shadow-sm
-            sm:p-4
-            lg:flex-row lg:items-center
-            lg:justify-between"
-    >
-      <div class="min-w-0 flex-1 lg:max-w-md">
+    <div class="media-toolbar">
+      <div class="media-search-tile">
         <label
             for="media-search"
-            class="sr-only"
+            class="media-search-label"
           >
             Search media
           </label>
@@ -64,12 +33,11 @@
             />
       </div>
 
-      <div
-        class="grid w-full grid-cols-2 gap-2
-              sm:flex sm:flex-wrap
-              lg:w-auto lg:justify-end"
-      >
-
+      <div class="media-count-tile">
+        <div>
+          <p class="media-count-label">Matching images</p>
+          <p class="media-count" role="status">{{ isLoading() || loadError() ? '—' : filteredMedia().length }}</p>
+        </div>
           <button
             *ngIf="hasSelection"
             type="button"
@@ -167,7 +135,7 @@
     <section
       *ngIf="!isLoading() && !loadError() && filteredMedia().length"
       aria-labelledby="media-results-title"
-      class="min-w-0"
+      class="media-results"
     >
       <div class="mb-3 flex items-center justify-between gap-3">
         <h2
@@ -177,10 +145,7 @@
           Media results
         </h2>
 
-        <span class="text-sm text-slate-500">
-          {{ filteredMedia().length }}
-          {{ filteredMedia().length === 1 ? 'image' : 'images' }}
-        </span>
+
       </div>
 
       <app-media-grid
@@ -192,16 +157,16 @@
       />
     </section>
 
-  </main>
+  </section>
 
 <!-- Details Panel -->
 <aside
   aria-label="Selected media details"
-  class="media-inspector hidden xl:flex w-85 shrink-0 flex-col overflow-hidden bg-(--color-background-primary)"
+  class="media-inspector hidden xl:flex min-w-0 flex-col overflow-hidden bg-white"
   >
 
   <!-- Panel Header -->
-  <div class="shrink-0 px-5 py-4" style="background: #000035;">
+  <div class="inspector-header shrink-0 px-5 py-4">
     <div class="flex items-center justify-between">
       <div class="flex items-center gap-2.5">
         <div class="w-6 h-6 rounded flex items-center justify-center">
