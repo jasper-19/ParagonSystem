@@ -1,6 +1,6 @@
 <section
   aria-labelledby="activity-logs-title"
-  class="activity-logs-workspace mx-auto w-full
+  class="activity-logs-workspace system-workspace mx-auto w-full
          max-w-screen-2xl
          space-y-6"
 >
@@ -33,38 +33,26 @@
       </p>
     </div>
 
-    @if (!isLoading() && !errorMessage()) {
-      <div
-        class="logs-count inline-flex w-fit
-              items-center gap-2
-              rounded-full border
-              border-slate-200
-              bg-white px-3 py-1.5
-              text-xs font-semibold
-              text-slate-600 shadow-sm"
-        aria-live="polite"
-      >
-        {{ totalResults() }}
-        {{
-          totalResults() === 1
-            ? 'log'
-            : 'logs'
-        }}
-      </div>
-    }
   </header>
 
-      <!-- Filters -->
-      <div class="block">
-        <app-activity-log-filters
-          class="block"
-          [modules]="modules()"
-          [actions]="actions()"
-          [loading]="isLoading()"
-          (filtersChange)="onFiltersChange($event)"
-        />
-      </div>
+  <div class="logs-overview">
+    <div class="logs-filter-tile system-tile">
+      <app-activity-log-filters
+        class="block"
+        [modules]="modules()"
+        [actions]="actions()"
+        [loading]="isLoading()"
+        (filtersChange)="onFiltersChange($event)"
+      />
+    </div>
 
+    @if (!isLoading() && !errorMessage()) {
+      <div class="logs-count system-tile" role="status">
+        <p>Matching logs</p>
+        <p>{{ totalResults() | number }}</p>
+      </div>
+    }
+  </div>
     @if (isLoading()) {
       <app-page-loader variant="admin" mode="block" label="Loading activity logs&#8230;" />
     }
@@ -108,7 +96,7 @@
         !isLoading() &&
         !errorMessage()
       ) {
-        <div class="block">
+        <div class="logs-results">
           <app-activity-log-table
             class="block"
             [logs]="logs()"

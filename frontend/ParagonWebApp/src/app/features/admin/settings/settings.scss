@@ -1,30 +1,59 @@
+@use '../system-workspace';
+
 :host { display: block; color: #000035; font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; }
 .settings-workspace {
   min-width: 0; font-size: 14px; line-height: 1.5; caret-color: #000035;
   ::selection { color: #000035; background: #f4b400; }
-  h1 { margin: 0; font-size: 28px; font-weight: 650; line-height: 1.2; letter-spacing: -.025em; }
   h1 + p { margin-top: 7px; color: #596477; font-size: 14px; line-height: 1.6; max-width: 70ch; }
   button, section { border-radius: 4px; box-shadow: none; }
-  .settings-tab { border-radius: 0; }
+
   button:focus-visible, [role='tabpanel']:focus-visible { outline: 2px solid #000035; outline-offset: 3px; box-shadow: none; }
 }
-.settings-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px 32px; padding-bottom: 24px; }
+.settings-heading { margin-bottom: 1.5rem; }
+.settings-overview { display: grid; gap: 1rem; }
 .settings-metadata {
-  display: flex; flex-direction: column; flex-shrink: 0; align-items: flex-end; gap: 5px; padding-top: 3px; color: #596477; font-size: 12px; font-variant-numeric: tabular-nums;
-  > span { border: 0; border-radius: 0; background: transparent; padding: 0; }
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: .375rem;
+  padding: 1rem 1.25rem;
+  border-color: var(--system-ink);
+  background: var(--system-ink);
+  color: white;
+  font-variant-numeric: tabular-nums;
 }
-.settings-tabs { display: flex; gap: 24px; overflow-x: auto; overscroll-behavior-x: contain; border-bottom: 1px solid #dce1e8; scrollbar-width: thin; scrollbar-color: #9199a9 #f2f4f7; }
-.settings-tab {
-  position: relative; flex: 0 0 auto; min-height: 68px; padding: 10px 0 16px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #596477; text-align: left; font-family: inherit; cursor: pointer; transition: color var(--admin-hover-motion);
-  > span:first-child { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
-  > span:last-child { margin-top: 4px; color: #596477; font-size: 12px; }
-  &[aria-selected='true'] { border-bottom-color: #f4b400; background: transparent; color: #000035; }
+.settings-version { color: var(--system-honey); font-size: 1.25rem; font-weight: 700; }
+.settings-updated { font-size: .8125rem; color: #cecee3; }
+.settings-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5rem;
+  padding: .75rem;
+}
+.settings-workspace .settings-tab {
+  min-width: 0;
+  min-height: 3.75rem;
+  padding: .625rem .75rem;
+  border: 1px solid transparent;
+  border-radius: .5rem;
+  background: #f7f7fa;
+  color: var(--system-ink);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  > span:first-child { font-size: .875rem; font-weight: 650; }
+  > span:last-child { margin-top: .25rem; color: #53536c; font-size: .75rem; }
+  &[aria-selected='true'] { background: var(--system-honey); }
+  &[aria-selected='true'] > span:last-child { color: var(--system-ink); }
   @media (hover: hover) {
-    &:not([aria-selected='true']):hover { color: #000035; border-bottom-color: var(--admin-hover-edge); }
+    &:not([aria-selected='true']):hover { border-color: var(--system-line); }
   }
-  &:focus-visible { outline-offset: -3px; }
+  &:focus-visible { outline-offset: 2px; }
 }
-.settings-loading { padding: 24px 0; }
-@media (max-width: 1023px) { .settings-heading { flex-direction: column; gap: 14px; } .settings-metadata { align-items: flex-start; flex-direction: row; flex-wrap: wrap; gap: 6px 18px; padding: 0; } }
-@media (max-width: 639px) { .settings-workspace h1 { font-size: 25px; } .settings-tabs { gap: 22px; } .settings-tab { min-height: 64px; } }
-@media (prefers-reduced-motion: reduce) { .settings-tab { transition: none; } }
+@media (min-width: 768px) {
+  .settings-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1280px) {
+  .settings-overview:has(.settings-metadata) { grid-template-columns: minmax(0, 4fr) minmax(12rem, 1fr); }
+  .settings-tabs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}

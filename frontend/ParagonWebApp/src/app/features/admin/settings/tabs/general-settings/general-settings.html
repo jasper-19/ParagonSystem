@@ -8,14 +8,15 @@
     </p>
   </div>
 
-  <form [formGroup]="form" (ngSubmit)="save()" novalidate>
+  <form class="settings-general-form" [formGroup]="form" (ngSubmit)="save()" novalidate>
     @if (externalUpdate()) {
       <div class="settings-conflict m-5 flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950 sm:m-6 sm:flex-row sm:items-center sm:justify-between lg:mx-8" role="alert">
         <span><strong>New server settings are available.</strong> Your unsaved values were preserved.</span>
         <button type="button" class="min-h-11 touch-manipulation rounded-xl border border-amber-400 bg-white px-4 font-bold text-[#000035] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500" (click)="loadLatest()">Load latest</button>
       </div>
     }
-    <div class="grid gap-5 border-b border-slate-200 p-5 sm:grid-cols-2 sm:p-6 lg:p-8">
+    <div class="settings-field-tile grid gap-5 sm:grid-cols-2" role="group" aria-labelledby="settings-identity-title">
+      <h3 id="settings-identity-title" class="col-span-full">Publication identity</h3>
       <div>
         <label for="site-name" class="text-sm font-semibold text-[#000035]">Publication name</label>
         <input
@@ -74,7 +75,8 @@
       </div>
     </div>
 
-    <div class="grid gap-5 border-b border-slate-200 p-5 sm:grid-cols-3 sm:p-6 lg:p-8">
+    <div class="settings-field-tile grid gap-5 sm:grid-cols-3" role="group" aria-labelledby="settings-localization-title">
+      <h3 id="settings-localization-title" class="col-span-full">Localization</h3>
       <div>
         <label for="timezone" class="text-sm font-semibold text-[#000035]">System timezone</label>
         <select

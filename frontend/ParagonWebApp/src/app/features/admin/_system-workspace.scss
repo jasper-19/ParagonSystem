@@ -1,0 +1,27 @@
+.system-workspace {
+  --system-ink: #000035;
+  --system-honey: #f4b400;
+  --system-line: #dcdce3;
+  --system-radius: 1rem;
+  padding-block-start: .5rem;
+}
+
+.system-workspace h1 {
+  margin: 0;
+  color: var(--system-ink);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -.035em;
+}
+
+.system-tile {
+  min-width: 0;
+  border: 1px solid var(--system-line);
+  border-radius: var(--system-radius);
+  background: white;
+}
+
+@media (min-width: 640px) {
+  .system-workspace h1 { font-size: 2.5rem; }
+}
