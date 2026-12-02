@@ -1,20 +1,29 @@
-<section class="si-page" aria-labelledby="issues-heading">
-  <header class="si-heading"><div><h1 id="issues-heading">Special Issues</h1><p>Manage and organize publication issues.</p></div>
-    <a class="si-button si-primary" routerLink="/admin/create-special-issue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Create Issue</a>
+<section class="si-page content-library" aria-labelledby="issues-heading">
+  <header class="si-heading library-heading"><div><h1 id="issues-heading">Special Issues</h1><p>Manage and organize publication issues.</p></div>
+    <a class="si-button si-primary library-create" routerLink="/admin/create-special-issue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Create Issue</a>
   </header>
   @if (savedPdfMetadata(); as metadata) {
     <div class="si-notice si-notice-success" role="status"><strong>PDF ready.</strong> {{ metadata.pageCount }} pages · {{ metadata.optimizedSizeBytes / 1048576 | number:'1.2-2' }} MB stored
       <span class="si-muted">({{ metadata.originalSizeBytes / 1048576 | number:'1.2-2' }} MB original, {{ metadata.compressionPercent | number:'1.0-1' }}% smaller)</span></div>
   }
   @if (feedback()) { <p class="si-notice" role="status">{{ feedback() }}</p> }
-  <div class="si-list-toolbar">
-    <div class="si-statuses" role="group" aria-label="Filter by status">
-      @for (status of statuses; track status) { <button type="button" [attr.aria-pressed]="statusFilter() === status" (click)="setStatus(status)">{{ status | titlecase }} <span>{{ issueCounts()[status] }}</span></button> }
+  <div class="library-bento">
+    <div class="library-fields">
+      <label class="si-search"><span>Search issues</span><input type="search" aria-label="Search Special Issues" placeholder="Title, type, or academic year" [value]="searchQuery()" (input)="onSearch($event)" /></label>
+      <div class="si-mobile-sort"><label for="issue-sort">Sort by</label><select id="issue-sort" #sortSelect [value]="sortField()" (change)="setSort($any(sortSelect.value))"><option value="title">Title</option><option value="type">Type</option><option value="academicYear">Academic year</option><option value="status">Status</option><option value="publishedAt">Published date</option></select><button class="si-button" type="button" (click)="sortDirection.set(sortDirection() === 'asc' ? 'desc' : 'asc')" [attr.aria-label]="'Sort ' + (sortDirection() === 'asc' ? 'descending' : 'ascending')">{{ sortDirection() === 'asc' ? 'Ascending' : 'Descending' }}</button></div>
     </div>
-    <label class="si-search"><span>Search issues</span><input type="search" aria-label="Search Special Issues" placeholder="Title, type, or academic year" [value]="searchQuery()" (input)="onSearch($event)" /></label>
+    <div class="library-status">
+      <span class="library-label">Filter by status</span>
+      <div class="library-status-options" role="group" aria-label="Filter by status">
+        @for (status of statuses; track status) {
+          <button type="button" [attr.aria-pressed]="statusFilter() === status" (click)="setStatus(status)">
+            {{ status | titlecase }} <span>{{ issueCounts()[status] }}</span>
+          </button>
+        }
+      </div>
+    </div>
   </div>
-  <div class="si-mobile-sort"><label for="issue-sort">Sort by</label><select id="issue-sort" #sortSelect [value]="sortField()" (change)="setSort($any(sortSelect.value))"><option value="title">Title</option><option value="type">Type</option><option value="academicYear">Academic year</option><option value="status">Status</option><option value="publishedAt">Published date</option></select><button class="si-button" type="button" (click)="sortDirection.set(sortDirection() === 'asc' ? 'desc' : 'asc')" [attr.aria-label]="'Sort ' + (sortDirection() === 'asc' ? 'descending' : 'ascending')">{{ sortDirection() === 'asc' ? 'Ascending' : 'Descending' }}</button></div>
-  <div class="si-results" [attr.aria-busy]="loading()">
+  <div class="si-results library-results" [attr.aria-busy]="loading()">
     @if (loading()) {
     <app-page-loader variant="admin" mode="block" label="Loading special issues&#8230;" />
   } @else if (loadError()) {
@@ -56,5 +65,5 @@
       <nav class="si-page-controls" aria-label="Issue pagination"><button type="button" aria-label="Previous page" [disabled]="currentPage() <= 1 || loading()" (click)="currentPage.set(currentPage() - 1)">Previous</button><div class="si-page-numbers">@for (page of pageNumbers(); track page) { <button type="button" [attr.aria-label]="'Page ' + page" [attr.aria-current]="currentPage() === page ? 'page' : null" [disabled]="loading()" (click)="currentPage.set(page)">{{ page }}</button> }</div><button type="button" aria-label="Next page" [disabled]="currentPage() >= totalPages() || loading()" (click)="currentPage.set(currentPage() + 1)">Next</button></nav>
     </footer>
   </div>
-  <app-special-issue-view-modal [issue]="selectedIssue()" (close)="selectedIssue.set(null)" />
 </section>
+<app-special-issue-view-modal [issue]="selectedIssue()" (close)="selectedIssue.set(null)" />

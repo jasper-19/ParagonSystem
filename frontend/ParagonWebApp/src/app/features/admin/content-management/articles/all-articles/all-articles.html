@@ -1,27 +1,29 @@
-<section class="articles-workspace">
-  <div class="articles-heading">
-    <div><h2>Articles</h2><p>Manage and organize publication content</p></div>
-    <a routerLink="/admin/create-article" class="article-button article-button-primary">
+<section class="articles-workspace content-library" aria-labelledby="articles-heading">
+  <header class="articles-heading library-heading">
+    <div><h1 id="articles-heading">Articles</h1><p>Manage and organize publication content</p></div>
+    <a routerLink="/admin/create-article" class="article-button article-button-primary library-create">
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" d="M12 5v14M5 12h14" /></svg>
       New Article
     </a>
-  </div>
+  </header>
 
-  <div class="articles-toolbar">
-    <div class="article-search-field">
-      <label for="article-search">Search articles</label>
-      <input id="article-search" type="search" placeholder="Search by title or category"
-        [value]="searchQuery()" (input)="onSearch($event)" />
+  <div class="library-bento">
+    <div class="library-fields">
+      <div class="article-search-field">
+        <label for="article-search">Search articles</label>
+        <input id="article-search" type="search" placeholder="Search by title or category"
+          [value]="searchQuery()" (input)="onSearch($event)" />
+      </div>
+      <div class="article-sort-field">
+        <label for="article-sort">Sort articles</label>
+        <select id="article-sort" [ngModel]="sortOrder()" (ngModelChange)="onSortChange($event)">
+          @for (option of sortOptions; track option.value) { <option [ngValue]="option.value">{{ option.label }}</option> }
+        </select>
+      </div>
     </div>
-    <div class="article-sort-field">
-      <label for="article-sort">Sort articles</label>
-      <select id="article-sort" [ngModel]="sortOrder()" (ngModelChange)="onSortChange($event)">
-        @for (option of sortOptions; track option.value) { <option [ngValue]="option.value">{{ option.label }}</option> }
-      </select>
-    </div>
-    <div class="article-status-field">
-      <span class="field-label">Filter by status</span>
-      <div class="status-filters" role="group" aria-label="Filter articles by status">
+    <div class="library-status">
+      <span class="library-label">Filter by status</span>
+      <div class="library-status-options" role="group" aria-label="Filter articles by status">
         @for (status of statuses; track status) {
           <button type="button" (click)="setStatus(status)" [attr.aria-pressed]="statusFilter() === status">{{ status }}</button>
         }
@@ -29,7 +31,7 @@
     </div>
   </div>
 
-  <div class="articles-results" [attr.aria-busy]="loading()">
+  <div class="articles-results library-results" [attr.aria-busy]="loading()">
     @if (loading()) {
     <app-page-loader variant="admin" mode="block" label="Loading articles&#8230;" />
   } @else if (loadError()) {

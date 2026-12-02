@@ -19,7 +19,10 @@ type SortDirection = 'asc' | 'desc';
   standalone: true,
   imports: [PageLoaderComponent, CommonModule, RouterModule, SpecialIssueViewModal],
   templateUrl: './all-special-issues.html',
-  styleUrl: '../../../../../shared/styles/admin-special-issues.scss',
+  styleUrls: [
+    '../../../../../shared/styles/admin-special-issues.scss',
+    '../../../../../shared/styles/admin-content-library.scss',
+  ],
 })
 export class AllSpecialIssuesComponent {
 
