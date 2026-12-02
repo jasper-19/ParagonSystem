@@ -1,17 +1,17 @@
-<section class="staff-directory-workspace space-y-8">
+<section class="staff-directory-workspace editorial-workspace space-y-6" aria-labelledby="staff-directory-title">
 
   <!-- ========================= -->
   <!-- Page Header -->
   <!-- ========================= -->
 
   <div
-    class="flex flex-col gap-4
+    class="editorial-heading flex flex-col gap-4
           sm:flex-row sm:items-start
           sm:justify-between"
   >
 
     <div class="space-y-2">
-      <h1
+      <h1 id="staff-directory-title"
         class="text-2xl font-bold tracking-tight
               text-slate-900
               sm:text-3xl lg:text-4xl"
@@ -26,7 +26,7 @@
     <button
       type="button"
       (click)="openNewBoardModal()"
-      class="inline-flex min-h-11 w-full
+      class="editorial-primary inline-flex min-h-11 w-full
             items-center justify-center gap-2
             rounded-xl bg-[#000035]
             px-5 py-2.5 text-sm font-semibold
@@ -86,15 +86,15 @@
   <!-- Board Switcher            -->
   <!-- ========================= -->
 
-  <div *ngIf="allBoards().length > 0" class="board-switcher directory-panel bg-white rounded-xl shadow border border-gray-100">
+  <div *ngIf="allBoards().length > 0" class="board-switcher directory-panel editorial-tile">
 
     <div
       class="flex items-center gap-3
             border-b border-slate-100
             px-4 py-4 sm:px-5 lg:px-6"
     >
-      <div class="w-1.5 h-5 rounded-full bg-[#000035]"></div>
       <h3 class="text-sm font-bold text-gray-700 uppercase tracking-wider">Switch Active Board</h3>
+      <p>{{ allBoards().length }} {{ allBoards().length === 1 ? 'board' : 'boards' }}</p>
     </div>
 
     <div class="space-y-4 p-4 sm:p-5 lg:p-6">
@@ -289,7 +289,7 @@
   <!-- Awaiting Adviser Assignment -->
   <!-- ========================= -->
 
-  <div class="awaiting-panel directory-panel bg-white rounded-xl shadow border border-gray-100">
+  <div class="awaiting-panel directory-panel editorial-tile">
 
     <!-- Section Header -->
     <div
@@ -605,7 +605,7 @@
   <!-- Staff Without Board Roles -->
   <!-- ========================= -->
 
-  <div *ngIf="(boardLoaded$ | async) && (hasActiveBoard$ | async)" class="available-panel directory-panel bg-white rounded-xl shadow border border-gray-100">
+  <div *ngIf="(boardLoaded$ | async) && (hasActiveBoard$ | async)" class="available-panel directory-panel editorial-tile">
 
     <div
       class="flex flex-col gap-4
@@ -936,7 +936,7 @@
   <!-- Board exists -->
   <div *ngIf="(boardLoaded$ | async) && (hasActiveBoard$ | async) && (board$ | async) as board" class="current-board space-y-6">
 
-    <div class="space-y-2">
+    <div class="current-board-heading">
       <h3 class="text-xl font-bold text-gray-900 tracking-tight">
         Current Editorial Board
       </h3>
@@ -962,7 +962,7 @@
       role="region"
       aria-roledescription="carousel"
       aria-label="Editorial board sections"
-      class="board-carousel overflow-hidden rounded-2xl
+      class="board-carousel editorial-tile overflow-hidden rounded-2xl
             border border-slate-200
             bg-white shadow-sm
             focus-visible:outline-none

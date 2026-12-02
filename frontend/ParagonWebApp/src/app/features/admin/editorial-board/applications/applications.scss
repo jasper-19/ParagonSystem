@@ -1,3 +1,5 @@
+@use '../editorial-workspace';
+
 :host {
   display: block;
   color: #000035;
@@ -10,8 +12,6 @@
   line-height: 1.5;
   caret-color: #000035;
   ::selection { background: #f4b400; color: #000035; }
-  h1 { color: #000035; font-size: 28px; font-weight: 650; line-height: 1.2; letter-spacing: -.025em; }
-  > div:first-child > div:first-child { padding-bottom: 22px; border-bottom: 1px solid var(--applications-line); }
   h1 + p { color: #596477; font-size: 14px; margin-top: 6px; }
   h3 { color: #000035; font-size: 15px; font-weight: 600; text-transform: none; letter-spacing: 0; }
   label { color: #000035; font-size: 13px; font-weight: 600; }
@@ -38,7 +38,7 @@
   textarea { line-height: 1.7; }
   .applications-settings, .interviews-panel, .applications-results {
     border: 1px solid var(--applications-line);
-    border-radius: 6px;
+    border-radius: var(--board-radius);
     box-shadow: none;
     min-width: 0;
   }
@@ -50,16 +50,58 @@
     textarea { max-width: 100%; }
     #applicationAnnouncement + div > p { font-variant-numeric: tabular-nums; }
   }
+  .application-settings-fields {
+    display: grid;
+    gap: 1rem;
+    margin-top: 1.25rem;
+    > div { min-width: 0; }
+    > p { grid-column: 1 / -1; }
+  }
   .applications-toolbar {
     border: 0;
     border-radius: 0;
     background: transparent;
     padding: 0;
     box-shadow: none;
-    button[aria-pressed] { font-size: 12px; padding-inline: 10px; }
-    button[aria-pressed='true'] { border-color: #000035; background: #000035; color: #fff; }
-    button[aria-pressed='false'] { border-color: #dce1e8; color: #4c586c; }
     [aria-live] { font-size: 12px; font-variant-numeric: tabular-nums; }
+  }
+  .application-filter-grid { display: grid; gap: 1rem; }
+  .application-search-tile,
+  .application-status-tile { min-width: 0; padding: 1rem; }
+  .application-search-tile { display: grid; align-content: center; }
+  .application-filter-label { display: block; margin-bottom: .5rem; font-size: .8125rem; font-weight: 600; }
+  .application-status-tile {
+    border-radius: var(--board-radius);
+    background: var(--board-ink);
+    color: white;
+  }
+  .application-status-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .375rem;
+    button[aria-pressed] {
+      min-width: 0;
+      border-color: #ffffff38;
+      border-radius: .5rem;
+      padding-inline: .375rem;
+      background: transparent;
+      color: white;
+      font-size: .75rem;
+      white-space: normal;
+      text-align: center;
+    }
+    button[aria-pressed='true'] { border-color: var(--board-honey); background: var(--board-honey); color: var(--board-ink); }
+    button:focus-visible { outline-color: white; outline-offset: 2px; }
+    @media (hover: hover) {
+      button[aria-pressed='false']:hover { background: #ffffff18; }
+    }
+  }
+  @media (min-width: 640px) {
+    .application-status-options { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  @media (min-width: 1280px) {
+    .application-filter-grid { grid-template-columns: minmax(0, 3fr) minmax(0, 4fr); }
+    .application-settings-fields { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); }
   }
   .interviews-panel {
     > div:first-child { border-color: #e4e7ed; padding: 16px 22px; }
@@ -106,7 +148,6 @@
 
 @media (max-width: 639px) {
   .applications-workspace {
-    h1 { font-size: 25px; }
     .applications-settings { padding: 16px; }
     .interviews-panel > div { padding-inline: 16px; }
     input, textarea, select { font-size: 16px; }

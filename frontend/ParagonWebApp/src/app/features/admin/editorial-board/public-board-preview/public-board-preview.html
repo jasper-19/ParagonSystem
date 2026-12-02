@@ -1,14 +1,14 @@
-<section class="board-preview-workspace">
-  <header class="preview-page-heading">
+<section class="board-preview-workspace editorial-workspace" aria-labelledby="board-preview-title">
+  <header class="preview-page-heading editorial-heading">
     <div>
-      <h1>Editorial Board Preview</h1>
+      <h1 id="board-preview-title">Editorial Board Preview</h1>
       <p>Review how visitors will see the active editorial board before opening the public page.</p>
     </div>
     @if (!loading() && !loadError()) {
       @if (board$ | async; as board) {
         @if (board.academicYear) {
           <div class="preview-public-action">
-            <a class="preview-button preview-button-primary" routerLink="/editorial-board"
+            <a class="preview-button preview-button-primary editorial-primary" routerLink="/editorial-board"
               target="_blank" rel="noopener noreferrer"
               aria-label="Open the public editorial board page in a new tab">
               Open Public Page
@@ -55,10 +55,9 @@
     @if (board$ | async; as board) {
       @if (board.academicYear) {
         <dl class="preview-summary" aria-label="Board summary">
-          <div class="preview-academic-year"><dt>Academic Year</dt><dd>{{ board.academicYear }}</dd></div>
-          <div class="preview-board-status"><dt class="sr-only">Status</dt><dd><span aria-hidden="true"></span>Active Board</dd></div>
-          <div><dt>Members</dt><dd>{{ totalMembers(board) }}</dd></div>
-          <div><dt>Sections</dt><dd>{{ board.sections.length }}</dd></div>
+          <div class="preview-academic-year editorial-tile"><dt>Active Board · Academic Year</dt><dd>{{ board.academicYear }}</dd></div>
+          <div class="editorial-tile"><dt>Members</dt><dd>{{ totalMembers(board) }}</dd></div>
+          <div class="editorial-tile"><dt>Sections</dt><dd>{{ board.sections.length }}</dd></div>
         </dl>
 
         @if (board.sections.length === 0) {
@@ -80,7 +79,7 @@
               <p>Review the members and roles assigned to each section of the active board.</p>
             </div>
             @for (section of board.sections; track trackSection($index, section); let index = $index) {
-              <section class="preview-board-section" [attr.aria-labelledby]="'preview-section-title-' + index">
+              <section class="preview-board-section editorial-tile" [class.preview-board-section-wide]="section.members.length > 4" [attr.aria-labelledby]="'preview-section-title-' + index">
                 <header class="preview-section-identity">
                   <span class="preview-section-icon" aria-hidden="true">
                     @switch (getSectionIcon(section.title)) {

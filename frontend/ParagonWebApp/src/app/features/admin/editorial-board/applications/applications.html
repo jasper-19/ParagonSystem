@@ -2,16 +2,16 @@
 
   @let applications = apps;
 
-  <section class="applications-workspace space-y-8">
+  <section class="applications-workspace editorial-workspace space-y-6" aria-labelledby="applications-title">
 
     <!-- Header -->
     <div class="flex flex-col gap-6">
 
       <!-- Top Row -->
-      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div class="editorial-heading flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
 
         <div class="space-y-2">
-          <h1 class="text-3xl sm:text-4xl font-bold text-gray-900 tracking-tight">
+          <h1 id="applications-title">
             Applications
           </h1>
           <p class="text-base text-gray-600">
@@ -22,7 +22,7 @@
         <!-- CTA Button -->
         <button
           type="button"
-          class="inline-flex w-full sm:w-auto
+          class="editorial-primary inline-flex w-full sm:w-auto
                 items-center justify-center gap-2
                 rounded-lg
                 bg-[#000035]
@@ -44,7 +44,7 @@
       </div>
 
       <section
-        class="applications-settings rounded-2xl border border-gray-100 bg-white p-6 shadow-sm"
+        class="applications-settings editorial-tile"
       >
         <div
           class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between"
@@ -111,7 +111,8 @@
 
         </div>
 
-        <div class="mt-6">
+        <div class="application-settings-fields">
+          <div>
           <label
             for="applicationAnnouncement"
             class="mb-2 block text-sm font-semibold text-gray-700"
@@ -167,7 +168,8 @@
 
           </div>
 
-          <div class="mt-6">
+          </div>
+          <div>
             <label for="applicantPrivacyNotice" class="mb-2 block text-sm font-semibold text-gray-700">Applicant privacy notice</label>
             <textarea id="applicantPrivacyNotice" rows="6" maxlength="5000"
               [ngModel]="privacyNoticeDraft() ?? applicationSettings()?.applicantPrivacyNotice ?? ''"
@@ -195,20 +197,18 @@
               sm:p-4"
       >
         <div
-          class="grid min-w-0 grid-cols-1
-                gap-4
-                xl:grid-cols-[minmax(16rem,24rem)_minmax(0,1fr)]
-                xl:items-start"
+          class="application-filter-grid"
         >
 
         <!-- Search -->
-        <div class="relative min-w-0 w-full">
+        <div class="application-search-tile editorial-tile">
           <label
             for="applications-search"
-            class="sr-only"
+            class="application-filter-label"
           >
             Search applications
           </label>
+          <div class="relative">
             <input
               id="applications-search"
               type="search"
@@ -255,23 +255,15 @@
               </button>
             }
 
+          </div>
         </div>
 
         <!-- Status Filters -->
         <div
-          class="min-w-0"
-          role="group"
-          aria-label="Filter applications by status"
+          class="application-status-tile"
         >
-          <div
-            class="flex gap-2 overflow-x-auto
-                  pb-1 overscroll-x-contain
-                  [scrollbar-width:none]
-                  [&::-webkit-scrollbar]:hidden
-                  sm:grid sm:grid-cols-3
-                  sm:overflow-visible sm:pb-0
-                  xl:grid-cols-6"
-          >
+          <span class="application-filter-label">Filter by status</span>
+          <div class="application-status-options" role="group" aria-label="Filter applications by status">
             @for (status of statuses; track status) {
               <button
                 type="button"
@@ -300,7 +292,7 @@
                     currentFilter !== status
                 }"
               >
-                <span class="truncate">
+                <span>
                   {{ formatTabLabel(status) }}
                 </span>
               </button>
@@ -339,7 +331,7 @@
     </div>
 
     <!-- Upcoming Interviews -->
-    <div class="interviews-panel bg-white rounded-xl shadow border border-gray-100">
+    <div class="interviews-panel editorial-tile">
 
       <div class="px-6 py-4 border-b border-gray-100">
         <h3 class="text-sm font-bold text-gray-700 uppercase tracking-wider">
@@ -415,7 +407,7 @@
     }
 
     <!-- Table Section -->
-    <div class="applications-results bg-white rounded-xl shadow border border-gray-100">
+    <div class="applications-results editorial-tile">
 
       @if (applicationsLoading() && !applicationsLoaded()) {
         <app-page-loader variant="admin" mode="block" label="Loading applications&#8230;" />
