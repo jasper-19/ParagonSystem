@@ -1,5 +1,10 @@
 @use '../../profile-foundation';
 
+:host > .personal-information {
+  height: 100%;
+  border-color: var(--profile-line, #dcdce3);
+  border-radius: var(--profile-radius, 1rem);
+}
 .personal-information > header { padding: 20px 24px; gap: 16px; }
 .personal-information h2 { margin: 0; }
 .personal-information > header p { max-width: 68ch; }
@@ -11,7 +16,13 @@
   font-size: 13px; font-weight: 400; text-transform: none; letter-spacing: 0;
 }
 .personal-information-fields dt > span { display: none; }
-.personal-information-fields dd { margin-top: 6px; font-size: 14px; font-weight: 600; }
+.personal-information-fields dd { margin-top: 6px; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+
+@media (min-width: 1200px) {
+  .personal-information > header { flex-direction: column; align-items: flex-start; }
+  .personal-information-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .personal-information-fields > div { padding-block: .875rem; }
+}
 
 @media (max-width: 639px) {
   .personal-information > header { padding: 20px 16px 16px; }

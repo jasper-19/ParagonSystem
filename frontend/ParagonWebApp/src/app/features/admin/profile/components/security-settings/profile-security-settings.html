@@ -1,7 +1,3 @@
-<section
-  class="profile-security overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
-  aria-labelledby="security-settings-title"
->
   <app-success-modal
     [isOpen]="successPasswordModalOpen"
     title="Password updated"
@@ -18,7 +14,8 @@
     (closed)="closePasswordError()"
   ></app-error-modal>
 
-  <header class="border-b border-slate-200 bg-slate-50 p-5 sm:p-6 lg:p-8">
+<section class="profile-security" aria-labelledby="security-settings-title">
+  <header>
     <h2 id="security-settings-title" class="mt-2 text-xl font-bold text-[#000035] sm:text-2xl">
       Security settings
     </h2>

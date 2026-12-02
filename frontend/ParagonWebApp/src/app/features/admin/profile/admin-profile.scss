@@ -1,19 +1,35 @@
 @use './profile-foundation';
 
-.profile-workspace { gap: 24px; }
-.profile-page-header { padding: 4px 0 20px; border-bottom: 1px solid #dce1e9; }
-.profile-page-header h1 { margin: 0; font-size: 28px; line-height: 1.25; letter-spacing: -.025em; }
+.profile-workspace {
+  --profile-line: #dcdce3;
+  --profile-ink: #000035;
+  --profile-honey: #f4b400;
+  --profile-radius: 1rem;
+  --profile-gap: 1rem;
+  gap: 1.5rem;
+  padding-block-start: .5rem;
+}
+.profile-page-header h1 { margin: 0; font-size: 2rem; font-weight: 700; line-height: 1.12; letter-spacing: -.035em; }
 .profile-page-header p { font-size: 14px; max-width: 68ch; }
 .profile-page-header > div:last-child { gap: 16px; }
 .profile-page-header [aria-label='Account status: Active'] {
   border: 0; background: transparent; padding: 0; border-radius: 0;
   justify-content: flex-start; font-size: 13px; white-space: nowrap;
 }
-.profile-workspace > section { padding: 20px; border-radius: 6px; }
+.profile-workspace > section { padding: 1.25rem; border-radius: var(--profile-radius); }
+.profile-details-grid { display: grid; gap: var(--profile-gap); min-width: 0; }
 
 @media (max-width: 639px) {
-  .profile-page-header h1 { font-size: 25px; }
-  .profile-page-header { gap: 12px; padding-bottom: 16px; }
+  .profile-page-header { gap: .75rem; }
   .profile-page-header > div:last-child { flex-direction: row; justify-content: space-between; }
   .profile-workspace > section { padding: 16px; }
+}
+
+@media (min-width: 640px) {
+  .profile-page-header h1 { font-size: 2.5rem; }
+}
+
+@media (min-width: 1200px) {
+  .profile-workspace { --profile-gap: 1.25rem; }
+  .profile-details-grid { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
 }

@@ -1,8 +1,16 @@
 @use '../../profile-foundation';
 
-.profile-security > header { background: white; padding: 20px 24px; }
+.profile-security { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--profile-gap, 1rem); }
+.profile-security > header { grid-column: 1 / -1; }
 .profile-security h2 { margin: 0; }
-.profile-security > div { padding: 24px; }
+.profile-security > div {
+  min-width: 0;
+  padding: 1.5rem;
+  border: 1px solid var(--profile-line, #dcdce3);
+  border-radius: var(--profile-radius, 1rem);
+  background: white;
+}
+.profile-security .password-section { grid-column: 1 / -1; }
 .profile-security > div > .flex > span[aria-hidden='true'] {
   width: 24px; height: 24px; border-radius: 0; background: transparent; color: #000035;
 }
@@ -15,7 +23,14 @@
 .password-section input[aria-invalid='true'] { border-color: #b91c1c; }
 .password-section input:focus { outline: 2px solid #000035; outline-offset: 2px; }
 .password-section .absolute { border-radius: 0 4px 4px 0; }
-.password-section button[type='submit'] { min-height: 44px; font-weight: 600; }
+.password-section button[type='submit'] {
+  min-height: 44px;
+  border-radius: .5rem;
+  background: var(--profile-honey, #f4b400);
+  color: var(--profile-ink, #000035);
+  font-weight: 650;
+  @media (hover: hover) { &:enabled:hover { background: #ffca35; } }
+}
 #password-requirements { padding: 16px 0 0; border: 0; border-top: 1px solid #e2e8f0; background: transparent; border-radius: 0; }
 #password-requirements > div { max-width: 440px; }
 #password-requirements [role='progressbar'] { height: 4px; border-radius: 0; }
@@ -28,11 +43,21 @@
 .sessions-section > ul > li:last-child { padding-bottom: 0; }
 
 @media (max-width: 639px) {
-  .profile-security > header { padding: 20px 16px; }
   .profile-security > div { padding: 20px 16px; }
   .password-section input { font-size: 16px; }
   .two-factor-section > div:last-child { margin-top: 12px; padding-top: 12px; border-top: 1px solid #e2e8f0; }
   .sessions-section > ul > li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; align-items: start; }
   .sessions-section > ul > li > span { width: 32px; height: 32px; }
   .sessions-section > ul > li > button { grid-column: 2; justify-self: start; width: auto; }
+}
+
+@media (min-width: 1200px) {
+  .profile-security { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .profile-security .two-factor-section { display: block; }
+  .two-factor-section > div:last-child {
+    min-width: 0;
+    margin-top: 1rem;
+    padding-top: .75rem;
+    border-top: 1px solid var(--profile-line, #dcdce3);
+  }
 }
