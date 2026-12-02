@@ -1,7 +1,7 @@
-<section class="article-editor-workspace space-y-8 max-w-7xl mx-auto px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:px-6 lg:px-8 lg:pb-0">
+<section class="article-editor-workspace editor-bento space-y-6 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-6">
 
   <!-- Header -->
-  <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between pb-6 border-b-2 border-slate-200">
+  <div class="editor-heading flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
     <div class="space-y-1">
       <h1 class="text-3xl font-bold text-[#000035]">
         {{ isEditMode() ? 'Edit Article' : 'Create New Article' }}
@@ -66,14 +66,14 @@
   <form
     [formGroup]="form"
     (ngSubmit)="submit()"
-    class="grid grid-cols-1 lg:grid-cols-3 gap-5 lg:gap-6"
+    class="editor-grid"
   >
 
     <!-- ================= LEFT: MAIN CONTENT ================= -->
-    <div class="lg:col-span-2 space-y-6">
+    <div class="editor-stack">
 
       <!-- Title -->
-      <div class="bg-white rounded-2xl shadow-lg border-2 border-slate-200 p-4 sm:p-5 lg:p-6 space-y-3">
+      <div class="editor-tile space-y-3">
         <div class="flex items-center gap-2">
           <svg class="w-5 h-5 text-[#F4B400]" fill="currentColor" viewBox="0 0 20 20">
             <path d="M13.586 3.586a2 2 0 112.828 2.828l-.793.793-2.828-2.828.793-.793zM11.379 5.793L3 14.172V17h2.828l8.38-8.379-2.83-2.828z"/>
@@ -92,46 +92,44 @@
                  focus:ring-4 focus:ring-[#f4b400]/10 focus:border-[#f4b400] focus:outline-none
                  transition-all duration-200 text-lg font-semibold placeholder:text-slate-400"
         />
-      </div>
-
-      <!-- Slug -->
-      <div class="bg-white rounded-2xl shadow-lg border-2 border-slate-200 p-4 sm:p-5 lg:p-6 space-y-3">
-        <div class="flex items-center gap-2">
-          <svg class="w-5 h-5 text-[#F4B400]" fill="currentColor" viewBox="0 0 20 20">
-            <path fill-rule="evenodd" d="M12.586 4.586a2 2 0 112.828 2.828l-3 3a2 2 0 01-2.828 0 1 1 0 00-1.414 1.414 4 4 0 005.656 0l3-3a4 4 0 00-5.656-5.656l-1.5 1.5a1 1 0 101.414 1.414l1.5-1.5zm-5 5a2 2 0 012.828 0 1 1 0 101.414-1.414 4 4 0 00-5.656 0l-3 3a4 4 0 105.656 5.656l1.5-1.5a1 1 0 10-1.414-1.414l-1.5 1.5a2 2 0 11-2.828-2.828l3-3z" clip-rule="evenodd"/>
-          </svg>
-          <label
-          for="article-slug"
-          class="text-sm font-bold text-[#000035]">URL Slug</label>
-        </div>
-        <input
-          id="article-slug"
-          type="text"
-          formControlName="slug"
-          (input)="onSlugInput()"
-          placeholder="article-url-slug"
-          class="w-full min-h-12 px-4 py-3 border-2 rounded-xl
-                 focus:ring-4 focus:ring-[#f4b400]/10 focus:outline-none
-                 transition-all duration-200 text-sm placeholder:text-slate-400"
-          [class.border-red-300]="form.controls.slug.errors?.['slugTaken']"
-          [class.border-slate-200]="!form.controls.slug.errors?.['slugTaken']"
-          [class.focus:border-red-400]="form.controls.slug.errors?.['slugTaken']"
-          [class.focus:border-[#f4b400]]="!form.controls.slug.errors?.['slugTaken']"
-        />
-        @if (form.controls.slug.errors?.['slugTaken']) {
-          <div class="flex items-center gap-2 text-red-600">
-            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-              <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+        <div class="editor-secondary-field space-y-3">
+          <div class="flex items-center gap-2">
+            <svg class="w-5 h-5 text-[#F4B400]" fill="currentColor" viewBox="0 0 20 20">
+              <path fill-rule="evenodd" d="M12.586 4.586a2 2 0 112.828 2.828l-3 3a2 2 0 01-2.828 0 1 1 0 00-1.414 1.414 4 4 0 005.656 0l3-3a4 4 0 00-5.656-5.656l-1.5 1.5a1 1 0 101.414 1.414l1.5-1.5zm-5 5a2 2 0 012.828 0 1 1 0 101.414-1.414 4 4 0 00-5.656 0l-3 3a4 4 0 105.656 5.656l1.5-1.5a1 1 0 10-1.414-1.414l-1.5 1.5a2 2 0 11-2.828-2.828l3-3z" clip-rule="evenodd"/>
             </svg>
-            <p class="text-xs font-semibold">This slug already exists</p>
+            <label
+            for="article-slug"
+            class="text-sm font-bold text-[#000035]">URL Slug</label>
           </div>
-        } @else {
-          <p class="text-xs text-slate-500">Auto-generated from title if left empty</p>
-        }
+          <input
+            id="article-slug"
+            type="text"
+            formControlName="slug"
+            (input)="onSlugInput()"
+            placeholder="article-url-slug"
+            class="w-full min-h-12 px-4 py-3 border-2 rounded-xl
+                   focus:ring-4 focus:ring-[#f4b400]/10 focus:outline-none
+                   transition-all duration-200 text-sm placeholder:text-slate-400"
+            [class.border-red-300]="form.controls.slug.errors?.['slugTaken']"
+            [class.border-slate-200]="!form.controls.slug.errors?.['slugTaken']"
+            [class.focus:border-red-400]="form.controls.slug.errors?.['slugTaken']"
+            [class.focus:border-[#f4b400]]="!form.controls.slug.errors?.['slugTaken']"
+          />
+          @if (form.controls.slug.errors?.['slugTaken']) {
+            <div class="flex items-center gap-2 text-red-600">
+              <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/>
+              </svg>
+              <p class="text-xs font-semibold">This slug already exists</p>
+            </div>
+          } @else {
+            <p class="text-xs text-slate-500">Auto-generated from title if left empty</p>
+          }
+        </div>
       </div>
 
       <!-- Excerpt -->
-      <div class="bg-white rounded-2xl shadow-lg border-2 border-slate-200 p-4 sm:p-5 lg:p-6 space-y-3">
+      <div class="editor-tile space-y-3">
         <div class="flex items-center gap-2">
           <svg class="w-5 h-5 text-[#F4B400]" fill="currentColor" viewBox="0 0 20 20">
             <path fill-rule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm2 6a1 1 0 011-1h6a1 1 0 110 2H7a1 1 0 01-1-1zm1 3a1 1 0 100 2h6a1 1 0 100-2H7z" clip-rule="evenodd"/>
@@ -156,7 +154,22 @@
         <p class="text-xs text-slate-500">Short description for previews and SEO</p>
       </div>
 
-      <section class="bg-white rounded-2xl shadow-lg border-2 border-slate-200 p-4 sm:p-5 lg:p-6 space-y-3" aria-labelledby="search-preview-heading">
+      <!-- Content -->
+      <div class="editor-tile space-y-3">
+        <div class="flex items-center gap-2">
+          <svg class="w-5 h-5 text-[#F4B400]" fill="currentColor" viewBox="0 0 20 20">
+            <path fill-rule="evenodd" d="M2 5a2 2 0 012-2h8a2 2 0 012 2v10a2 2 0 002 2H4a2 2 0 01-2-2V5zm3 1h6v4H5V6zm6 6H5v2h6v-2z" clip-rule="evenodd"/>
+            <path d="M15 7h1a2 2 0 012 2v5.5a1.5 1.5 0 01-3 0V7z"/>
+          </svg>
+          <span id="article-content-label" class="text-sm font-bold text-[#000035]">Article Content</span>
+          <span class="text-red-500 text-sm">*</span>
+        </div>
+        <div class="editor-canvas" role="group" aria-labelledby="article-content-label">
+          <app-rich-text-editor formControlName="content" class="overflow-x-auto"></app-rich-text-editor>
+        </div>
+      </div>
+
+      <section class="editor-tile space-y-3" aria-labelledby="search-preview-heading">
         <h2 id="search-preview-heading" class="text-sm font-bold text-[#000035]">Search preview</h2>
         <label for="article-seo-description" class="block text-sm font-medium">Description override (optional)</label>
         <textarea id="article-seo-description" formControlName="seoDescription" rows="3" maxlength="300"
@@ -172,30 +185,15 @@
         </select>
       </section>
 
-      <!-- Content -->
-      <div class="bg-white rounded-2xl shadow-lg border-2 border-slate-200 p-4 sm:p-5 lg:p-6 space-y-3">
-        <div class="flex items-center gap-2">
-          <svg class="w-5 h-5 text-[#F4B400]" fill="currentColor" viewBox="0 0 20 20">
-            <path fill-rule="evenodd" d="M2 5a2 2 0 012-2h8a2 2 0 012 2v10a2 2 0 002 2H4a2 2 0 01-2-2V5zm3 1h6v4H5V6zm6 6H5v2h6v-2z" clip-rule="evenodd"/>
-            <path d="M15 7h1a2 2 0 012 2v5.5a1.5 1.5 0 01-3 0V7z"/>
-          </svg>
-          <span id="article-content-label" class="text-sm font-bold text-[#000035]">Article Content</span>
-          <span class="text-red-500 text-sm">*</span>
-        </div>
-        <div class="editor-canvas" role="group" aria-labelledby="article-content-label">
-          <app-rich-text-editor formControlName="content" class="overflow-x-auto"></app-rich-text-editor>
-        </div>
-      </div>
-
     </div>
 
 
     <!-- ================= RIGHT: SIDEBAR META ================= -->
-    <div class="min-w-0 space-y-6">
+    <div class="editor-stack">
 
       <!-- Publish Panel -->
       <div
-        class="publish-panel space-y-5 rounded-2xl border-2 border-[#000035]
+        class="publish-panel editor-tile editor-publishing space-y-5 rounded-2xl border-2 border-[#000035]
               bg-linear-to-br from-[#000035] to-[#001f5c]
               p-4 shadow-xl sm:p-5 lg:sticky lg:top-6
               lg:z-20 lg:p-6"
@@ -314,7 +312,7 @@
       </div>
 
       <!-- ================= IMAGE UPLOAD ================= -->
-      <div class="bg-white rounded-2xl shadow-lg border-2 border-slate-200 p-4 sm:p-5 lg:p-6 space-y-4">
+      <div class="editor-tile space-y-4">
         <app-cover-image-selector
           label="Featured Image"
           [labelClass]="'text-sm font-bold text-[#000035]'"
@@ -329,7 +327,7 @@
       </div>
 
       <!-- Category Panel -->
-      <div class="bg-white rounded-2xl shadow-lg border-2 border-slate-200 p-4 sm:p-5 lg:p-6 space-y-4">
+      <div class="editor-tile space-y-4">
 
         <div class="flex items-center gap-2">
           <svg class="w-5 h-5 text-[#F4B400]" fill="currentColor" viewBox="0 0 20 20">
@@ -364,7 +362,7 @@
       </div>
 
       <!-- Tags Panel -->
-      <div class="bg-white rounded-2xl shadow-lg border-2 border-slate-200 p-4 sm:p-5 lg:p-6 space-y-4">
+      <div class="editor-tile space-y-4">
 
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2">
@@ -464,7 +462,7 @@
       </div>
 
       <!-- ================= CREDITS PANEL ================= -->
-      <div class="bg-white rounded-2xl shadow-lg border-2 border-slate-200 p-4 sm:p-5 lg:p-6 space-y-6">
+      <div class="editor-tile space-y-6">
 
         <div class="flex items-center gap-2">
           <svg class="w-5 h-5 text-[#F4B400]" fill="currentColor" viewBox="0 0 20 20">

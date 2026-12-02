@@ -1,0 +1,66 @@
+.editor-bento {
+  --editor-ink: #000035;
+  --editor-honey: #f4b400;
+  --editor-line: #dcdce3;
+  --editor-gap: 1rem;
+  --editor-padding: 1rem;
+  padding-block-start: .5rem;
+}
+
+.editor-bento .editor-heading h1 {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -.035em;
+}
+
+.editor-bento .editor-grid,
+.editor-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--editor-gap);
+}
+
+.editor-grid > *,
+.editor-stack > * { min-width: 0; }
+
+.editor-bento .editor-tile {
+  border: 1px solid var(--editor-line);
+  border-radius: 1rem;
+  background: white;
+  box-shadow: none;
+}
+
+.editor-bento .editor-publishing {
+  border-color: var(--editor-ink);
+  background: var(--editor-ink);
+  color: white;
+}
+
+.editor-bento .editor-publishing button[type='submit'] {
+  border: 1px solid var(--editor-honey);
+  border-radius: .5rem;
+  background: var(--editor-honey);
+  color: var(--editor-ink);
+  font-weight: 650;
+}
+
+.editor-bento .editor-publishing :is(input, select, button, a):focus-visible {
+  outline: 2px solid var(--editor-honey);
+  outline-offset: 2px;
+}
+
+@media (min-width: 640px) {
+  .editor-bento { --editor-padding: 1.25rem; }
+  .editor-bento .editor-heading h1 { font-size: 2.5rem; }
+}
+
+@media (min-width: 1024px) {
+  .editor-bento { --editor-gap: 1.25rem; --editor-padding: 1.5rem; }
+  .editor-bento .editor-grid { grid-template-columns: minmax(0, 2fr) minmax(17rem, 1fr); }
+}
+
+@media (hover: hover) {
+  .editor-bento .editor-publishing button[type='submit']:enabled:hover { background: #ffca35; }
+}

@@ -1,0 +1,24 @@
+@use '../../../../../shared/styles/admin-special-issues';
+@use '../../../../../shared/styles/admin-editor-bento';
+
+.editor-bento .editor-heading { margin-bottom: 1.5rem; }
+.editor-bento .editor-stack > .editor-tile { margin-top: 0; }
+.editor-bento .si-editor-aside { grid-row: auto; }
+.editor-bento :is(.si-panel-heading, .si-panel-body) { padding: var(--editor-padding); }
+.editor-bento .si-panel-heading h2 { font-size: 1rem; font-weight: 700; }
+.editor-bento .si-panel-heading p { color: #53536c; }
+.editor-tile :is(input, select, textarea, .si-button) { border-radius: .5rem; }
+.editor-publishing .si-panel-heading,
+.editor-publishing .si-visibility,
+.editor-publishing .si-save-actions { border-color: #ffffff38; }
+.editor-publishing .si-help { color: #cecee3; }
+.editor-publishing :is(.si-required, .si-field-error) { color: #ffabab; }
+.editor-publishing .si-button[type='button'] {
+  background: transparent;
+  border-color: #ffffff66;
+  color: white;
+}
+
+@media (hover: hover) {
+  .editor-publishing .si-button[type='button']:enabled:hover { background: #ffffff18; }
+}

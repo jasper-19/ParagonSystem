@@ -19,7 +19,7 @@ type IssueStatus = SpecialIssue['status'];
 	standalone: true,
 	imports: [PageLoaderComponent, CommonModule, ReactiveFormsModule, ConfirmationModal, CoverImagSelectorComponent],
 	templateUrl: './create-special-issue.component.html',
-  styleUrl: '../../../../../shared/styles/admin-special-issues.scss',
+  styleUrl: './create-special-issue.scss',
 })
 export class CreateSpecialIssueComponent {
 

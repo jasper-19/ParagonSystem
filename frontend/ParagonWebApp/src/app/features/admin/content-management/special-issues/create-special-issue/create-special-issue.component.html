@@ -1,5 +1,5 @@
-<section class="si-page" aria-labelledby="issue-editor-heading">
-  <header class="si-heading"><div><h1 id="issue-editor-heading">{{ isEditMode() ? 'Edit Special Issue' : 'Create Special Issue' }}</h1><p>{{ isEditMode() ? 'Update an existing publication issue.' : 'Add a new publication issue.' }}</p></div></header>
+<section class="si-page editor-bento" aria-labelledby="issue-editor-heading">
+  <header class="si-heading editor-heading"><div><h1 id="issue-editor-heading">{{ isEditMode() ? 'Edit Special Issue' : 'Create Special Issue' }}</h1><p>{{ isEditMode() ? 'Update an existing publication issue.' : 'Add a new publication issue.' }}</p></div></header>
   @if (saveError()) { <p role="alert" class="si-notice si-error">{{ saveError() }}</p> }
   @if (saveProgress(); as progress) {
     <div role="status" aria-live="polite" class="si-notice si-progress"><strong>{{ saveProgressLabel() }}</strong>
@@ -10,16 +10,16 @@
   @if (initialLoading()) {
     <app-page-loader variant="admin" mode="block" label="Loading special issue&#8230;" />
   } @else {
-  <form [formGroup]="form" (ngSubmit)="submit()"><fieldset class="si-editor-layout" [disabled]="isSubmitting()">
-    <div class="si-editor-main">
-      <section class="si-panel" aria-labelledby="issue-details-heading"><header class="si-panel-heading"><h2 id="issue-details-heading">Issue details</h2><p>The title and description shown in the publication library.</p></header><div class="si-panel-body">
+  <form [formGroup]="form" (ngSubmit)="submit()"><fieldset class="si-editor-layout editor-grid" [disabled]="isSubmitting()">
+    <div class="si-editor-main editor-stack">
+      <section class="si-panel editor-tile" aria-labelledby="issue-details-heading"><header class="si-panel-heading"><h2 id="issue-details-heading">Issue details</h2><p>The title and description shown in the publication library.</p></header><div class="si-panel-body">
         <label class="si-field" for="issue-title"><span>Issue title <span class="si-required">*</span></span><input id="issue-title" formControlName="title" placeholder="Enter issue title" [attr.aria-invalid]="form.controls.title.touched && form.controls.title.invalid" [attr.aria-describedby]="form.controls.title.touched && form.controls.title.invalid ? 'issue-title-error' : null" /></label>
         @if (form.controls.title.touched && form.controls.title.invalid) { <p id="issue-title-error" class="si-field-error">Enter an issue title.</p> }
         <label class="si-field" for="issue-slug"><span>URL slug <span class="si-required">*</span></span><input id="issue-slug" formControlName="slug" (input)="onSlugInput()" placeholder="issue-url-slug" [attr.aria-invalid]="form.controls.slug.invalid && form.controls.slug.dirty" aria-describedby="issue-slug-help" /></label>
         <div id="issue-slug-help">@if (form.controls.slug.pending) { <p class="si-help" role="status">Checking availability…</p> } @else if (form.controls.slug.errors?.['slugCheckFailed']) { <p class="si-field-error" role="alert">Unable to check this slug. Edit the slug to retry.</p> } @else if (form.controls.slug.errors?.['slugTaken']) { <p class="si-field-error">This slug already exists.</p> } @else { <p class="si-help">Auto-generated from the title. Edit it to set a custom address.</p> }</div>
         <label class="si-field" for="issue-description"><span>Description <span class="si-optional">Optional</span></span><textarea id="issue-description" rows="5" formControlName="description" placeholder="Describe this publication" aria-describedby="issue-description-help"></textarea></label><p id="issue-description-help" class="si-help">Shown on special issues pages.</p>
       </div></section>
-      <section class="si-panel" aria-labelledby="issue-files-heading"><header class="si-panel-heading"><h2 id="issue-files-heading">Publication files</h2><p>Select the cover and PDF readers will see.</p></header><div class="si-panel-body">
+      <section class="si-panel editor-tile" aria-labelledby="issue-files-heading"><header class="si-panel-heading"><h2 id="issue-files-heading">Publication files</h2><p>Select the cover and PDF readers will see.</p></header><div class="si-panel-body">
         <div class="si-cover"><app-cover-image-selector label="Cover image" [labelClass]="'si-cover-label'" [selectedMedia]="selectedCoverMedia()" [helperText]="'Upload an image or choose one from the media library.'" [required]="true" [aspectClass]="'si-cover-preview'" [showFileInfo]="false" (mediaChange)="onCoverMediaChange($event)" /></div>
         <div class="si-pdf-section"><h3>Publication PDF <span class="si-required">*</span></h3><p class="si-help" id="issue-pdf-help">Choose a PDF up to 50 MB. The file is processed when you save the issue.</p>
           @if (pdfError()) { <p role="alert" class="si-field-error" id="issue-pdf-error">{{ pdfError() }}</p> }
@@ -29,7 +29,7 @@
         </div>
       </div></section>
     </div>
-    <aside class="si-editor-aside"><section class="si-panel si-publish" aria-labelledby="issue-publish-heading"><header class="si-panel-heading"><h2 id="issue-publish-heading">Publication settings</h2></header><div class="si-panel-body">
+    <aside class="si-editor-aside"><section class="si-panel si-publish editor-tile editor-publishing" aria-labelledby="issue-publish-heading"><header class="si-panel-heading"><h2 id="issue-publish-heading">Publication settings</h2></header><div class="si-panel-body">
       <label class="si-field" for="issue-status"><span>Status</span><select id="issue-status" formControlName="status">@if (form.controls.status.value === 'archived') { <option value="archived" disabled>Archived</option> }@for (s of statuses; track s) { <option [value]="s">{{ s | titlecase }}</option> }</select></label>
       <p class="si-help si-visibility">{{ form.controls.status.value === 'published' ? 'Visible in the public library after the issue is saved and the PDF is ready.' : 'Drafts and archived issues are not visible in the public library.' }}</p>
       <label class="si-field" for="issue-type"><span>Type</span><select id="issue-type" formControlName="type">@for (t of types; track t) { <option [value]="t">{{ t }}</option> }</select></label>

@@ -1,3 +1,5 @@
+@use '../../../../../shared/styles/admin-editor-bento';
+
 :host {
   display: block;
   color: #000035;
@@ -5,15 +7,12 @@
 }
 
 .article-editor-workspace {
-  --editor-line: #dce1e8;
-  --editor-muted: #596477;
+  --editor-muted: #53536c;
   font-size: 14px;
   line-height: 1.5;
   caret-color: #000035;
 
   ::selection { background: #f4b400; color: #000035; }
-  > div:first-child { padding-bottom: 22px; border-bottom-width: 1px; }
-  h1 { font-size: 28px; font-weight: 650; line-height: 1.2; letter-spacing: -.025em; }
   h2 { font-size: 15px; font-weight: 650; text-transform: none; letter-spacing: 0; }
   label { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
   p { line-height: 1.6; }
@@ -23,14 +22,13 @@
   .flex > span[class*='text-[#F4B400]'] { color: #725200; border-radius: 4px; font-variant-numeric: tabular-nums; }
   .uppercase { text-transform: none; letter-spacing: 0; }
 
-  // Keep the editor's two-column arrangement, with quiet, consistent section boundaries.
-  form > div:not(.fixed) > div:not(.publish-panel) {
-    border: 1px solid var(--editor-line);
-    border-radius: 6px;
-    box-shadow: none;
-    padding: 22px;
-    > .flex:first-child > svg { width: 17px; height: 17px; color: #667085; }
+  .editor-tile { padding: var(--editor-padding); }
+  .editor-secondary-field {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--editor-line);
   }
+  .editor-tile:not(.editor-publishing) .flex:first-child > svg { width: 17px; height: 17px; color: #667085; }
   form > div { min-width: 0; }
   input:not([type='checkbox']):not([type='file']), textarea, select {
     min-width: 0;
@@ -80,11 +78,6 @@
     position: relative;
     top: auto;
     z-index: auto;
-    background: #000035;
-    border: 1px solid #000035;
-    border-radius: 6px;
-    box-shadow: none;
-    padding: 22px;
     h2 { font-size: 16px; }
     label { color: #e2e5ef; }
     select { background: #161648; color: #fff; border-color: #55557b; }
@@ -151,8 +144,6 @@
 
 @media (max-width: 639px) {
   .article-editor-workspace {
-    h1 { font-size: 25px; }
-    form > div:not(.fixed) > div:not(.publish-panel), .publish-panel { padding: 16px; }
     #article-title { font-size: 18px; }
     input:not([type='checkbox']):not([type='file']), textarea, select { font-size: 16px; }
   }
