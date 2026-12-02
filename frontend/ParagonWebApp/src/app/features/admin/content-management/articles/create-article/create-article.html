@@ -361,105 +361,101 @@
 
       </div>
 
-      <!-- Tags Panel -->
-      <div class="editor-tile space-y-4">
-
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <svg class="w-5 h-5 text-[#F4B400]" fill="currentColor" viewBox="0 0 20 20">
-              <path fill-rule="evenodd" d="M17.707 9.293a1 1 0 010 1.414l-7 7a1 1 0 01-1.414 0l-7-7A.997.997 0 012 10V5a3 3 0 013-3h5c.256 0 .512.098.707.293l7 7zM5 6a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"/>
-            </svg>
-            <h2 class="text-sm font-bold text-[#000035] uppercase tracking-wider">
-              Tags
-            </h2>
-          </div>
-
-          <!-- Selected Count -->
-          <span class="px-2.5 py-1 bg-[#F4B400]/10 text-[#F4B400] rounded-lg text-xs font-bold">
-            {{ form.controls.tags.value.length }} / {{ MAX_SELECTED }}
+      <section class="editor-tile space-y-4" aria-labelledby="article-tags-heading">
+        <div class="flex items-center justify-between gap-2">
+          <h2 id="article-tags-heading" class="text-sm font-bold uppercase tracking-wider text-[#000035]">Tags</h2>
+          <span class="text-sm font-semibold text-slate-700" aria-live="polite">
+            {{ form.controls.tags.value.length }} / {{ MAX_SELECTED }} selected
           </span>
         </div>
 
-        <!-- Selected Tag Chips -->
-        @if (form.controls.tags.value.length > 0) {
-          <div class="flex flex-wrap gap-2">
+        <p id="article-tags-help" class="text-sm text-slate-600">
+          Choose 1&#8211;3 tags readers would use to find this story. Start with the main topic, event, or organization.
+        </p>
 
-            @for (tag of form.controls.tags.value; track tag) {
-              <div class="inline-flex min-h-10 items-center gap-2 px-3 py-1.5 rounded-xl
-                          bg-[#000035] text-white text-sm font-semibold
-                          transition-all duration-200 hover:bg-[#F4B400] hover:text-[#000035]">
-                <span>{{ tag }}</span>
-
+        @if (form.controls.tags.value.length) {
+          <ul class="flex flex-wrap gap-2" aria-label="Selected tags">
+            @for (tag of form.controls.tags.value; track $index) {
+              <li class="inline-flex min-h-10 max-w-full items-center gap-2 rounded-xl bg-[#000035] px-3 py-1 text-sm font-semibold text-white">
+                <span class="wrap-anywhere">{{ tag.trim() || 'Empty tag' }}</span>
                 <button
                   type="button"
-                  (click)="removeTag(tag)"
-                  class="flex h-7 w-7 items-center justify-center rounded-full
-                        text-white/70 transition-colors
-                        hover:bg-white/15 hover:text-white
-                        focus-visible:outline-none
-                        focus-visible:ring-2
-                        focus-visible:ring-[#f4b400]"
-                  [attr.aria-label]="'Remove tag ' + tag"
+                  (click)="removeTag(tag); tagInput.focus()"
+                  [attr.aria-label]="'Remove tag ' + (tag.trim() || '(empty)')"
+                  class="grid size-8 shrink-0 place-items-center rounded-full hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-[#F4B400]"
                 >
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-                  </svg>
+                  <span aria-hidden="true">&times;</span>
                 </button>
-              </div>
+              </li>
             }
-
-          </div>
-        } @else {
-          <div class="text-center py-6">
-            <svg class="w-12 h-12 text-slate-300 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/>
-            </svg>
-            <p class="text-sm text-slate-500 font-medium">No tags selected</p>
-          </div>
+          </ul>
         }
 
-        <!-- Suggested Tags -->
-        @if (suggestedTags().length > 0) {
+        <div class="space-y-2">
+          <label for="article-tag-input" class="block text-sm font-semibold text-[#000035]">Find or add a tag</label>
+          <input
+            #tagInput
+            id="article-tag-input"
+            type="text"
+            autocomplete="off"
+            [value]="tagQuery()"
+            [maxLength]="MAX_TAG_LENGTH"
+            [readOnly]="form.controls.tags.value.length >= MAX_SELECTED"
+            [attr.aria-invalid]="tagError() || tagQueryError() ? 'true' : null"
+            aria-describedby="article-tags-help article-tags-status"
+            (input)="onTagQuery($event)"
+            (keydown)="onTagSearchKeydown($event, tagOptions)"
+            class="min-h-11 w-full rounded-lg border border-slate-400 px-3 text-sm text-[#000035] focus-visible:outline-2 focus-visible:outline-[#000035] read-only:bg-slate-100"
+          />
 
-          <div class="pt-4 border-t-2 border-slate-100 space-y-3">
+          <div id="article-tags-status" aria-live="polite" class="text-sm text-slate-600">
+            @if (tagError()) {
+              <p class="font-medium text-red-700">{{ tagError() }}</p>
+            } @else if (tagQueryError()) {
+              <p class="font-medium text-red-700">{{ tagQueryError() }}</p>
+            } @else if (form.controls.tags.value.length >= MAX_SELECTED) {
+              <p>Remove a tag to add another.</p>
+            } @else if (catalogStatus() === 'loading') {
+              <p>Loading published tags&#8230;</p>
+            } @else if (catalogStatus() === 'unavailable') {
+              <p>Published tags are unavailable. You can still add your own tag.</p>
+            } @else if (tagQuery().trim() && !matchingTags().length && !customTag()) {
+              <p>This tag is already selected.</p>
+            }
+          </div>
 
-            <p class="text-xs text-slate-500 font-bold uppercase tracking-wider">
-              Suggested Tags
-            </p>
-
-            <div class="flex flex-wrap gap-2">
-
-              @for (tag of suggestedTags(); track tag) {
-
-                @if (!form.controls.tags.value.includes(tag)) {
-
-                  <button
-                    type="button"
-                    (click)="addTag(tag)"
-                    [disabled]="form.controls.tags.value.length >= MAX_SELECTED"
-                    class="min-h-10 px-3 py-2 text-sm font-semibold rounded-xl
-                           bg-slate-100 text-slate-700 border-2 border-transparent
-                           hover:bg-[#F4B400]/10 hover:border-[#F4B400] hover:text-[#F4B400]
-                           disabled:opacity-40 disabled:cursor-not-allowed
-                           transition-all duration-200 flex items-center gap-1"
-                  >
-                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M12 4v16m8-8H4"/>
-                    </svg>
-                    <span>{{ tag }}</span>
-                  </button>
-
-                }
-
+          <div #tagOptions (keydown.escape)="tagInput.focus()" class="flex flex-wrap gap-2">
+            @if (tagQuery().trim() && form.controls.tags.value.length < MAX_SELECTED) {
+              @for (tag of matchingTags(); track tag) {
+                <button type="button" (click)="addTag(tag); tagInput.focus()"
+                  class="min-h-10 max-w-full wrap-anywhere rounded-lg bg-slate-100 px-3 py-2 text-sm font-semibold text-[#000035] hover:bg-[#F4B400]/25 focus-visible:outline-2 focus-visible:outline-[#000035]">
+                  {{ tag }}
+                </button>
               }
-
-            </div>
-
+              @if (customTag()) {
+                <button type="button" (click)="addTag(customTag()); tagInput.focus()"
+                  class="min-h-10 max-w-full wrap-anywhere rounded-lg border border-slate-400 px-3 py-2 text-sm font-semibold text-[#000035] hover:bg-[#F4B400]/25 focus-visible:outline-2 focus-visible:outline-[#000035]">
+                  Add &ldquo;{{ customTag() }}&rdquo;
+                </button>
+              }
+            }
           </div>
+        </div>
 
+        @if (!tagQuery().trim() && suggestedTags().length && form.controls.tags.value.length < MAX_SELECTED) {
+          <div class="space-y-2 border-t border-slate-200 pt-3">
+            <h3 class="text-sm font-semibold text-slate-700">Suggested from this story</h3>
+            <div class="flex flex-wrap gap-2">
+              @for (tag of suggestedTags(); track tag) {
+                <button type="button" (click)="addTag(tag); tagInput.focus()"
+                  class="min-h-10 max-w-full wrap-anywhere rounded-lg bg-slate-100 px-3 py-2 text-sm font-semibold text-[#000035] hover:bg-[#F4B400]/25 focus-visible:outline-2 focus-visible:outline-[#000035]">
+                  <span aria-hidden="true">+ </span>{{ tag }}
+                </button>
+              }
+            </div>
+          </div>
         }
-
-      </div>
+      </section>
 
       <!-- ================= CREDITS PANEL ================= -->
       <div class="editor-tile space-y-6">

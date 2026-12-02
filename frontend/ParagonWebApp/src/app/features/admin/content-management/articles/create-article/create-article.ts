@@ -1,6 +1,6 @@
 import { PageLoaderComponent } from '../../../../../shared/components/page-loader/page-loader';
 import { Component, inject, signal, ElementRef, HostListener, computed, OnDestroy } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, DOCUMENT } from '@angular/common';
 import {
   ReactiveFormsModule,
   Validators,
@@ -13,7 +13,7 @@ import { ArticleService } from '../../../../../core/services/article.service';
 import { Article, ArticleCategory, ArticleStatus, CreateArticleDto } from '../../../../../models/article.model';
 import { RichTextEditorComponent } from '../../../../../shared/components/rich-text-editor/rich-text-editor';
 import { Observable, of, timer, forkJoin } from 'rxjs';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { BoardMember } from '../../../../../models/editorial-board.model';
 import { catchError, finalize, debounceTime, distinctUntilChanged, first, map, switchMap, take } from 'rxjs/operators';
 import { ConfirmationModal } from '../../../../../shared/components/confirmation-modal/confirmation-modal';
@@ -24,6 +24,10 @@ import { EditorialBoardService } from '../../../../../core/services/editorial-bo
 import { SidebarService } from '../../../../../core/services/sidebar.service';
 import { SocketService } from '../../../../../core/services/socket.service';
 import { GlobalSettingsService } from '../../../../../core/services/global-settings.service';
+
+import {
+  cleanTag, findArticleTags, isValidNewTag, MAX_TAG_LENGTH, sameArticleTag, suggestArticleTags, tagKey,
+} from './article-tag-suggestions';
 
 interface CreateArticleForm {
   title: string;
@@ -40,18 +44,6 @@ type SelectedCredit = {
   name: string;
 };
 
-type TagCandidateType =
-  | 'acronym'
-  | 'phrase'
-  | 'keyword';
-
-type TagCandidate = {
-  tag: string;
-  normalized: string;
-  score: number;
-  type: TagCandidateType;
-};
-
 @Component({
   selector: 'app-create-article',
   standalone: true,
@@ -60,6 +52,7 @@ type TagCandidate = {
   styleUrl: './create-article.scss'
 })
 export class CreateArticleComponent implements OnDestroy {
+  private readonly document = inject(DOCUMENT);
   private fb = inject(NonNullableFormBuilder);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
@@ -152,14 +145,13 @@ export class CreateArticleComponent implements OnDestroy {
 
   readonly slugManuallyEdited = signal(false);
 
-  // For auto-generating tags from excerpt
   readonly suggestedTags = signal<string[]>([]);
-  readonly tagsManuallyEdited = signal(false);
-
-  //Tag Limits
-  readonly MAX_SUGGESTED = 10;
-  readonly MIN_SELECTED = 1;
+  readonly tagQuery = signal('');
+  readonly tagError = signal('');
+  readonly catalogStatus = signal<'loading' | 'ready' | 'unavailable'>('loading');
+  private readonly tagCatalog = signal<string[]>([]);
   readonly MAX_SELECTED = 3;
+  readonly MAX_TAG_LENGTH = MAX_TAG_LENGTH;
 
   //Article Catergory Options
   readonly categories: ArticleCategory[] = [
@@ -232,6 +224,28 @@ export class CreateArticleComponent implements OnDestroy {
     featured: [false]
   });
 
+  private readonly selectedTags = toSignal(this.form.controls.tags.valueChanges, { initialValue: [] as string[] });
+  readonly matchingTags = computed(() => {
+    const matches: string[] = [];
+    for (const tag of findArticleTags(this.tagCatalog(), this.tagQuery())) {
+      if (!this.selectedTags().some(selected => sameArticleTag(selected, tag)) &&
+          !matches.some(match => sameArticleTag(match, tag))) matches.push(tag);
+      if (matches.length === 6) break;
+    }
+    return matches;
+  });
+  readonly customTag = computed(() => {
+    const tag = cleanTag(this.tagQuery());
+    return isValidNewTag(tag) &&
+      !this.selectedTags().some(selected => sameArticleTag(selected, tag)) &&
+      !this.tagCatalog().some(existing => sameArticleTag(existing, tag)) ? tag : '';
+  });
+  readonly tagQueryError = computed(() => {
+    const query = cleanTag(this.tagQuery());
+    if (!query || this.matchingTags().length || isValidNewTag(query)) return '';
+    return 'Use letters or numbers and enter one tag at a time, without commas.';
+  });
+
   readonly statuses: ArticleStatus[] = [
     'Draft',
     'Published'
@@ -253,7 +267,20 @@ private readonly handleEditorialBoardUpdated = (): void => {
   // Auto-generate slug from title
   constructor() {
   this.setupSlugAutoGeneration();
-  this.setupAutoTagGeneration();
+  this.setupTagSuggestions();
+  this.articleService.getTags().pipe(takeUntilDestroyed()).subscribe({
+    next: tags => {
+      const unique = new Map<string, string>();
+      for (const tag of tags) {
+        if (typeof tag !== 'string' || !tagKey(tag) || tag.length > MAX_TAG_LENGTH) continue;
+        if (!unique.has(tagKey(tag))) unique.set(tagKey(tag), tag);
+      }
+      this.tagCatalog.set([...unique.values()]);
+      this.catalogStatus.set('ready');
+      this.refreshSuggestedTags();
+    },
+    error: () => this.catalogStatus.set('unavailable'),
+  });
   this.initializeArticleMode();
   this.socketService.onEditorialBoardUpdated(this.handleEditorialBoardUpdated);
 
@@ -516,9 +543,9 @@ private loadArticleForEdit(article: Article): void {
     featured: article.featured
   }, { emitEvent: false });
 
-  this.refreshSuggestedTags(
-    article.excerpt ?? ''
-  );
+  this.form.controls.tags.setValue(article.tags ?? [], { onlySelf: true });
+  this.resetTagPicker();
+  this.refreshSuggestedTags();
 
   // Hydrate multi-select UI state from stored comma-separated values.
   this.creditInput.set({ author: '', photoby: '', graphicby: '', illusrationby: '' });
@@ -543,381 +570,27 @@ private setupSlugAutoGeneration(): void {
 
   }
 
-private setupAutoTagGeneration(): void {
-  const excerptControl = this.form.controls.excerpt;
-
-  excerptControl.valueChanges
-    .pipe(
-      map(excerpt => String(excerpt ?? '').trim()),
-      debounceTime(350),
-      distinctUntilChanged()
-    )
-    .subscribe(excerpt => {
-      this.refreshSuggestedTags(excerpt);
-    });
+private setupTagSuggestions(): void {
+  this.form.valueChanges.pipe(
+    map(() => {
+      const { title, excerpt, content } = this.form.getRawValue();
+      return { title, excerpt, content };
+    }),
+    distinctUntilChanged((previous, next) =>
+      previous.title === next.title && previous.excerpt === next.excerpt && previous.content === next.content),
+    debounceTime(300),
+    takeUntilDestroyed()
+  ).subscribe(() => this.refreshSuggestedTags());
 }
 
-private refreshSuggestedTags(excerpt: string): void {
-  if (!excerpt) {
-    this.suggestedTags.set([]);
-    return;
-  }
-
-  const selectedTags = new Set(
-    this.form.controls.tags.value.map(tag =>
-      this.normalizeTag(tag)
-    )
-  );
-
-  const suggestions = this.extractKeywords(excerpt)
-    .filter(tag => !selectedTags.has(this.normalizeTag(tag)))
-    .slice(0, this.MAX_SUGGESTED);
-
-  this.suggestedTags.set(suggestions);
-}
-
-private normalizeTag(tag: string): string {
-  return tag
-    .trim()
-    .toLocaleLowerCase()
-    .replace(/\s+/g, ' ');
-}
-
-private extractKeywords(text: string): string[] {
-  const stopWords = new Set([
-    'a', 'an', 'and', 'are', 'as', 'at', 'be', 'been',
-    'being', 'but', 'by', 'for', 'from', 'had', 'has',
-    'have', 'he', 'her', 'hers', 'him', 'his', 'how',
-    'i', 'if', 'in', 'into', 'is', 'it', 'its', 'of',
-    'on', 'or', 'our', 'ours', 'she', 'that', 'the',
-    'their', 'theirs', 'them', 'they', 'this', 'those',
-    'through', 'to', 'under', 'was', 'we', 'were',
-    'what', 'when', 'where', 'which', 'who', 'will',
-    'with', 'would', 'you', 'your', 'yours',
-
-    // Common low-value publication words
-    'article', 'said', 'says', 'according', 'during',
-    'after', 'before', 'also', 'more', 'most', 'new',
-    'current', 'recent'
-  ]);
-
-  const normalizedText = text
-    .normalize('NFKC')
-    .replace(/[’‘]/g, "'")
-    .replace(/[“”]/g, '"')
-    .replace(/[^a-zA-Z0-9À-ÿ'&\-\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-  if (!normalizedText) {
-    return [];
-  }
-
-  const rawWords = normalizedText.split(' ');
-
-  const keywordTokens = rawWords
-    .map(word => this.cleanKeywordToken(word))
-    .filter((word): word is string => {
-      if (!word) return false;
-
-      const normalized = this.normalizeTag(word);
-
-      return (
-        !stopWords.has(normalized) &&
-        this.isUsefulKeyword(word)
-      );
-    });
-
-  const scores = new Map<string, number>();
-  const displayValues = new Map<string, string>();
-
-  // Score individual keywords.
-  keywordTokens.forEach((word, index) => {
-    const normalized = this.normalizeTag(word);
-
-    let score = 1;
-
-    // Reward acronyms such as CSU, CHED, DOST, AI.
-    if (this.isAcronym(word)) {
-      score += 2;
-    }
-
-    // Slightly reward earlier terms in the excerpt.
-    if (index < 8) {
-      score += 0.75;
-    } else if (index < 16) {
-      score += 0.35;
-    }
-
-    scores.set(
-      normalized,
-      (scores.get(normalized) ?? 0) + score
-    );
-
-    if (!displayValues.has(normalized)) {
-      displayValues.set(
-        normalized,
-        this.formatSuggestedTag(word)
-      );
-    }
-  });
-
-  // Score useful adjacent two-word phrases.
-  for (
-    let index = 0;
-    index < keywordTokens.length - 1;
-    index++
-  ) {
-    const first = keywordTokens[index];
-    const second = keywordTokens[index + 1];
-
-    if (!first || !second) continue;
-
-    const phrase = `${first} ${second}`;
-    const normalizedPhrase = this.normalizeTag(phrase);
-
-    let score = 2.25;
-
-    if (index < 8) {
-      score += 0.75;
-    }
-
-    if (
-      this.isAcronym(first) ||
-      this.isAcronym(second)
-    ) {
-      score += 0.5;
-    }
-
-    scores.set(
-      normalizedPhrase,
-      (scores.get(normalizedPhrase) ?? 0) + score
-    );
-
-    if (!displayValues.has(normalizedPhrase)) {
-      displayValues.set(
-        normalizedPhrase,
-        this.formatSuggestedTag(phrase)
-      );
-    }
-  }
-
-  const candidates: TagCandidate[] =
-    [...scores.entries()]
-      .map(([normalized, score]) => {
-        const tag =
-          displayValues.get(normalized);
-
-        if (!tag) {
-          return null;
-        }
-
-        return {
-          tag,
-          normalized,
-          score,
-          type: this.getTagCandidateType(tag),
-        };
-      })
-      .filter(
-        (
-          candidate
-        ): candidate is TagCandidate =>
-          candidate !== null
-      )
-      .sort(
-        (first, second) =>
-          second.score - first.score ||
-          first.tag.localeCompare(second.tag)
-      );
-
-  return this.balanceTagCandidates(
-    candidates,
-    this.MAX_SUGGESTED
-  );
-}
-
-private cleanKeywordToken(value: string): string {
-  return value
-    .trim()
-    .replace(/^[-'&]+|[-'&]+$/g, '');
-}
-
-private isUsefulKeyword(value: string): boolean {
-  const lettersOnly = value.replace(/[^a-zA-ZÀ-ÿ]/g, '');
-
-  if (!lettersOnly) {
-    return false;
-  }
-
-  if (this.isAcronym(value)) {
-    return lettersOnly.length >= 2;
-  }
-
-  return lettersOnly.length >= 4;
-}
-
-private isAcronym(value: string): boolean {
-  return /^[A-Z0-9]{2,8}$/.test(value);
-}
-
-private getTagCandidateType(
-  tag: string
-): TagCandidateType {
-  const words = tag
-    .trim()
-    .split(/\s+/);
-
-  if (
-    words.length === 1 &&
-    this.isAcronym(words[0])
-  ) {
-    return 'acronym';
-  }
-
-  if (words.length > 1) {
-    return 'phrase';
-  }
-
-  return 'keyword';
-}
-
-private balanceTagCandidates(
-  candidates: TagCandidate[],
-  limit: number
-): string[] {
-  if (limit <= 0) {
-    return [];
-  }
-
-  const grouped: Record<
-    TagCandidateType,
-    TagCandidate[]
-  > = {
-    keyword: [],
-    phrase: [],
-    acronym: [],
-  };
-
-  for (const candidate of candidates) {
-    grouped[candidate.type].push(
-      candidate
-    );
-  }
-
-  const selected: TagCandidate[] = [];
-  const selectedKeys =
-    new Set<string>();
-
-  const addCandidates = (
-    source: TagCandidate[],
-    quota: number
-  ): void => {
-    let added = 0;
-
-    for (const candidate of source) {
-      if (
-        selected.length >= limit ||
-        added >= quota
-      ) {
-        break;
-      }
-
-      if (
-        selectedKeys.has(
-          candidate.normalized
-        )
-      ) {
-        continue;
-      }
-
-      selected.push(candidate);
-      selectedKeys.add(
-        candidate.normalized
-      );
-
-      added++;
-    }
-  };
-
-  const keywordQuota =
-    Math.min(4, limit);
-
-  const phraseQuota =
-    Math.min(
-      3,
-      Math.max(limit - keywordQuota, 0)
-    );
-
-  const acronymQuota =
-    Math.min(
-      2,
-      Math.max(
-        limit -
-          keywordQuota -
-          phraseQuota,
-        0
-      )
-    );
-
-  addCandidates(
-    grouped.keyword,
-    keywordQuota
-  );
-
-  addCandidates(
-    grouped.phrase,
-    phraseQuota
-  );
-
-  addCandidates(
-    grouped.acronym,
-    acronymQuota
-  );
-
-  for (const candidate of candidates) {
-    if (selected.length >= limit) {
-      break;
-    }
-
-    if (
-      selectedKeys.has(
-        candidate.normalized
-      )
-    ) {
-      continue;
-    }
-
-    selected.push(candidate);
-    selectedKeys.add(
-      candidate.normalized
-    );
-  }
-
-  return selected
-    .sort(
-      (first, second) =>
-        second.score - first.score ||
-        first.tag.localeCompare(
-          second.tag
-        )
-    )
-    .map(candidate => candidate.tag);
-}
-
-
-private formatSuggestedTag(value: string): string {
-  return value
-    .split(/\s+/)
-    .map(word => {
-      if (this.isAcronym(word)) {
-        return word;
-      }
-
-      return word.charAt(0).toUpperCase() +
-        word.slice(1).toLowerCase();
-    })
-    .join(' ');
+private refreshSuggestedTags(): void {
+  const { title, excerpt, content, tags } = this.form.getRawValue();
+  const template = this.document.createElement('template');
+  template.innerHTML = content;
+  const paragraphs = Array.from(template.content.querySelectorAll('p'));
+  const lead = paragraphs.find(paragraph => paragraph.textContent?.trim())?.textContent ??
+    template.content.textContent ?? '';
+  this.suggestedTags.set(suggestArticleTags(title, excerpt, lead.slice(0, 600), this.tagCatalog(), tags));
 }
 
     private generateSlug(value: string): string {
@@ -947,72 +620,69 @@ onSlugInput(): void {
   this.slugManuallyEdited.set(true);
 }
 
-  //tag handler
+onTagQuery(event: Event): void {
+  this.tagQuery.set((event.target as HTMLInputElement).value);
+  this.tagError.set('');
+}
 
-onTagsInput(event: Event): void {
-  this.tagsManuallyEdited.set(true);
-
-  const input = event.target as HTMLInputElement;
-
-  const tags = input.value
-    .split(',')
-    .map(tag => tag.trim())
-    .filter(tag => tag.length > 0);
-
-  this.form.controls.tags.setValue(tags);
+onTagSearchKeydown(event: KeyboardEvent, options: HTMLElement): void {
+  if (event.isComposing) return;
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    const matches = this.matchingTags();
+    const query = tagKey(this.tagQuery());
+    const exact = matches.find(match => sameArticleTag(match, this.tagQuery()));
+    const uniquePrefix = matches.length === 1 && tagKey(matches[0]).startsWith(query);
+    const tag = exact ?? (uniquePrefix ? matches[0] : matches.length === 0 ? this.customTag() : '');
+    if (tag) this.addTag(tag);
+    else options.querySelector('button')?.focus();
+  } else if (event.key === 'ArrowDown') {
+    const first = options.querySelector('button');
+    if (first) {
+      event.preventDefault();
+      first.focus();
+    }
+  } else if (event.key === 'Escape' && this.tagQuery()) {
+    event.preventDefault();
+    this.resetTagPicker();
+  }
 }
 
 addTag(tag: string): void {
   const current = this.form.controls.tags.value;
-  const cleanedTag = tag.trim();
+  const key = tagKey(tag);
+  const existing = this.tagCatalog().find(candidate => tagKey(candidate) === key) ??
+    this.tagCatalog().find(candidate => sameArticleTag(candidate, tag));
+  const cleaned = existing ?? cleanTag(tag);
+  if ((!existing && !isValidNewTag(cleaned)) || current.length >= this.MAX_SELECTED ||
+      current.some(selected => sameArticleTag(selected, tag))) return;
 
-  if (!cleanedTag) return;
-
-  const normalizedTag =
-    this.normalizeTag(cleanedTag);
-
-  const alreadySelected = current.some(
-    currentTag =>
-      this.normalizeTag(currentTag) ===
-      normalizedTag
-  );
-
-  if (alreadySelected) return;
-  if (current.length >= this.MAX_SELECTED) return;
-
-  this.tagsManuallyEdited.set(true);
-
-  this.form.controls.tags.setValue([
-    ...current,
-    cleanedTag,
-  ]);
-
-  this.refreshSuggestedTags(
-    this.form.controls.excerpt.value
-  );
+  this.form.controls.tags.setValue([...current, cleaned]);
+  this.resetTagPicker();
+  this.refreshSuggestedTags();
 }
 
 removeTag(tag: string): void {
-  const current =
-    this.form.controls.tags.value;
+  const current = this.form.controls.tags.value;
+  const index = current.indexOf(tag);
+  if (index < 0) return;
+  this.form.controls.tags.setValue(current.filter((_, position) => position !== index));
+  this.tagError.set('');
+  this.refreshSuggestedTags();
+}
 
-  if (current.length <= this.MIN_SELECTED) {
-    return;
+private resetTagPicker(): void {
+  this.tagQuery.set('');
+  this.tagError.set('');
+}
+
+private validateTags(): boolean {
+  const tags = this.form.controls.tags.value;
+  if (!tags.some(tag => tagKey(tag))) {
+    this.tagError.set('Choose at least one tag.');
+    return false;
   }
-
-  this.tagsManuallyEdited.set(true);
-
-  const updated = current.filter(
-    currentTag =>
-      this.normalizeTag(currentTag) !==
-      this.normalizeTag(tag)
-  );
-
-  this.form.controls.tags.setValue(updated);
-
-  this.refreshSuggestedTags(
-    this.form.controls.excerpt.value
-  );
+  return true;
 }
 
 onCoverMediaChange(media: Media | null): void {
@@ -1289,7 +959,8 @@ private restoreDraft(): void {
 
   const parsed = JSON.parse(saved);
 
-  this.form.patchValue(parsed);
+  const tags = Array.isArray(parsed.tags) ? parsed.tags.filter((tag: unknown) => typeof tag === 'string') : [];
+  this.form.patchValue({ ...parsed, tags });
   const storedCredits = parsed.selectedCredits;
   if (storedCredits && typeof storedCredits === 'object') {
     const restored = { ...this.selectedCredits() };
@@ -1308,9 +979,7 @@ private restoreDraft(): void {
       if (Array.isArray(storedCredits[field])) this.syncCreditsFieldToForm(field);
     }
   }
-  this.refreshSuggestedTags(
-    this.form.controls.excerpt.value
-  );
+  this.refreshSuggestedTags();
   this.hydrateSelectedCreditsFromForm();
   this.selectedImageMedia.set(this.buildMediaFromUrl(this.form.controls.image.value));
 
@@ -1320,20 +989,16 @@ private restoreDraft(): void {
 }
 
 private executeSave(): void {
+  if (!this.validateTags()) return;
   this.commitAllTypedCredits();
   if (this.photoCreditError()) return;
   this.form.updateValueAndValidity();
-
-  const selectedTags =
-    this.form.controls.tags.value;
 
   const authorIds =
     this.getSelectedCreditIds('author');
 
   if (
     this.form.invalid ||
-    selectedTags.length < this.MIN_SELECTED ||
-    selectedTags.length > this.MAX_SELECTED ||
     authorIds.length === 0 ||
     this.isSubmitting()
   ) {
@@ -1487,16 +1152,14 @@ closeErrorModal(): void {
 
 //submit
 submit(): void {
+  if (!this.validateTags()) return;
 
   this.commitAllTypedCredits();
   this.form.updateValueAndValidity();
 
-  const selectedTags = this.form.controls.tags.value;
 
   if (
     this.form.invalid ||
-    selectedTags.length < this.MIN_SELECTED ||
-    selectedTags.length > this.MAX_SELECTED ||
     this.isSubmitting()
   ) {
     return;
@@ -1544,7 +1207,7 @@ cancel(): void {
 
   if (id !== null) {
     // Edit mode: reload original article values (true "refresh").
-    this.tagsManuallyEdited.set(false);
+    this.resetTagPicker();
     this.suggestedTags.set([]);
 
     this.creditSuggestions.set([]);
@@ -1580,7 +1243,7 @@ private clearFormState(): void {
   localStorage.removeItem(this.autosaveKey);
 
   this.slugManuallyEdited.set(false);
-  this.tagsManuallyEdited.set(false);
+  this.resetTagPicker();
   this.suggestedTags.set([]);
   this.creditInput.set({ author: '', photoby: '', graphicby: '', illusrationby: '' });
   this.selectedCredits.set({ author: [], photoby: [], graphicby: [], illusrationby: [] });
@@ -1618,6 +1281,7 @@ private clearFormState(): void {
     status: 'Draft' as ArticleStatus,
     featured: false
   }, { emitEvent: false });
+  this.form.controls.tags.setValue([], { onlySelf: true });
 }
 
 private buildMediaFromUrl(url: string | null | undefined): Media | null {

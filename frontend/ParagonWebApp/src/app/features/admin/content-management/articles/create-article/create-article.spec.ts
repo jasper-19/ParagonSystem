@@ -29,20 +29,21 @@ const base = { id: 'story-id', title: 'Campus Story', slug: 'campus-story', exce
   category: 'News', tags: ['campus'], status: 'Draft', featured: false, views: 0, createdAt: new Date(),
   credits: [{ staffId: writer.staffId, creditedName: writer.name, creditType: 'author' }] } satisfies Article;
 
-describe('Article photo credits', () => {
+describe('CreateArticleComponent', () => {
   let fixture: ComponentFixture<CreateArticleComponent>;
   let create: ReturnType<typeof vi.fn>;
   let update: ReturnType<typeof vi.fn>;
   beforeEach(() => { localStorage.clear(); });
   afterEach(() => { fixture?.destroy(); TestBed.resetTestingModule(); localStorage.clear(); vi.useRealTimers(); });
 
-  async function setup(article?: Article) {
+  async function setup(article?: Article, catalog: string[] = []) {
     const params = convertToParamMap(article ? { slug: article.slug } : {});
     create = vi.fn(() => of(base)); update = vi.fn(() => of(base));
     TestBed.configureTestingModule({ imports: [CreateArticleComponent], providers: [provideRouter([]),
       { provide: ActivatedRoute, useValue: { snapshot: { paramMap: params } } },
       { provide: ArticleService, useValue: { isSlugTaken: () => of(false), createArticle: create,
-        updateArticle: update, getEditorBySlug: () => of(article), publishArticle: () => of(base) } },
+        updateArticle: update, getEditorBySlug: () => of(article), publishArticle: () => of(base),
+        getTags: () => of(catalog) } },
       { provide: EditorialBoardService, useValue: { board$: new BehaviorSubject(board), loadAdminActiveBoard: () => of(board) } },
       { provide: SocketService, useValue: { onEditorialBoardUpdated: vi.fn() } },
       { provide: SidebarService, useValue: { sidebarOpen$: of(false) } },
@@ -65,11 +66,14 @@ describe('Article photo credits', () => {
     input.dispatchEvent(new Event('input', { bubbles: true })); fixture.detectChanges();
     return input;
   }
-  async function save() {
-    fixture.componentInstance.form.patchValue({ ...base, tags: ['campus'] });
+  async function prepareSave(tags: string[]) {
+    fixture.componentInstance.form.patchValue({ ...base, tags });
     fixture.componentInstance.onCreditFocus('author');
     fixture.componentInstance.selectCredit(writer);
     await fixture.whenStable();
+  }
+  async function save() {
+    await prepareSave(['campus']);
     fixture.componentInstance.onConfirmSave();
   }
 
@@ -159,5 +163,87 @@ describe('Article photo credits', () => {
     type('x'.repeat(2000)); component.addExternalPhotoCredit();
     expect(component.photoCreditError()).toBeTruthy();
     expect(component.selectedCredits().photoby.length).toBe(1);
+  });
+
+  it('uses headline and lead text for relevance and waits for the editor to select tags', async () => {
+    const headlineTopic = 'Student Council Elections';
+    const leadTopic = 'Voter Registration';
+    const bodyTopic = 'Campus Parking';
+    const component = await setup({
+      ...base,
+      title: headlineTopic,
+      content: `<p>The story covers ${leadTopic}.</p><p>${bodyTopic} was discussed previously.</p>`,
+      tags: [],
+    }, [bodyTopic, headlineTopic, leadTopic]);
+
+    expect(component.suggestedTags()[0]).toBe(headlineTopic);
+    expect(component.suggestedTags()).toContain(leadTopic);
+    expect(component.form.controls.tags.value).toEqual([]);
+    component.addTag(headlineTopic);
+    expect(component.form.controls.tags.value).toEqual([headlineTopic]);
+    expect(component.suggestedTags()).not.toContain(headlineTopic);
+  });
+
+  it('suggests an existing acronym when the headline spells out its organization', async () => {
+    const fullName = 'Commission on Higher Education';
+    const component = await setup({ ...base, title: fullName, tags: [] }, ['CHED']);
+    expect(component.suggestedTags()[0]).toBe('CHED');
+    expect(component.suggestedTags()).not.toContain(fullName);
+    component.addTag('CHED');
+    component.addTag(fullName);
+    expect(component.form.controls.tags.value).toEqual(['CHED']);
+  });
+
+  it('lets an editor replace the final tag and requires a tag at submit', async () => {
+    const component = await setup();
+    await prepareSave(['campus']);
+    component.removeTag('campus');
+    expect(component.form.controls.tags.value).toEqual([]);
+    component.submit();
+    fixture.detectChanges();
+    expect(component.showConfirmModal()).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('Choose at least one tag.');
+    expect(create).not.toHaveBeenCalled();
+
+    component.addTag('Campus, Elections');
+    component.addTag('---');
+    expect(component.form.controls.tags.value).toEqual([]);
+
+    component.addTag('  Voter   Registration  ');
+    component.addTag('voter registration');
+    expect(component.form.controls.tags.value).toEqual(['Voter Registration']);
+    component.submit();
+    expect(component.showConfirmModal()).toBe(true);
+    component.onConfirmSave();
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ tags: ['Voter Registration'] }));
+  });
+
+  it('prefers a published tag when searching and uses Enter to select it without submitting', async () => {
+    const component = await setup(undefined, ['Campus Journalism', 'Campus Sports']);
+    const input = fixture.nativeElement.querySelector('#article-tag-input') as HTMLInputElement;
+    input.focus();
+    input.value = '  campus   jour ';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    input.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(true);
+    expect(component.form.controls.tags.value).toEqual(['Campus Journalism']);
+    expect(component.showConfirmModal()).toBe(false);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('preserves older articles with more than three tags and prevents adding another tag', async () => {
+    const tags = ['Campus', 'Education', 'Student Council', 'Elections'];
+    const component = await setup({ ...base, tags });
+    await prepareSave(tags);
+    component.addTag('New topic');
+    expect(component.form.controls.tags.value).toEqual(tags);
+
+    component.submit();
+    expect(component.showConfirmModal()).toBe(true);
+    component.onConfirmSave();
+    expect(update).toHaveBeenCalledWith(base.id, expect.objectContaining({ tags }), undefined);
   });
 });
