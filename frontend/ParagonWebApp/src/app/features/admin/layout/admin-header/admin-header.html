@@ -9,7 +9,9 @@
           <path fill-rule="evenodd" clip-rule="evenodd" d="M11 3H5c-1.10457 0-2 .89543-2 2v14c0 1.1046.89543 2 2 2h6V3Zm-5.70711 7.7071c-.39052-.3905-.39052-1.02368 0-1.41421.39053-.39052 1.02369-.39052 1.41422 0l1.99994 1.99991c.39052.3906.39052 1.0237 0 1.4142l-1.99994 2c-.39053.3905-1.02369.3905-1.41422 0-.39052-.3905-.39052-1.0237 0-1.4142l1.29284-1.2929-1.29284-1.2928Z" />
         </svg>
       </button>
-      <h1 title="Publication Dashboard"><span class="title-full">Publication Dashboard</span><span class="title-short">Dashboard</span></h1>
+      <p class="header-title" title="Publication Dashboard">
+        <span class="title-full">Publication Dashboard</span><span class="title-short">Dashboard</span>
+      </p>
     </div>
 
     <div class="header-clock" aria-label="Current date and time">
@@ -18,17 +20,17 @@
     </div>
 
     <div class="header-account">
-      <span class="tablet-time">{{ now() | publicationDate:'time' }}</span>
       <div #notificationContainer class="notification-container">
         <button #notificationButton type="button" (click)="toggleNotifications()"
-          class="header-icon-button notification-trigger" aria-label="Open notifications"
+          class="header-icon-button notification-trigger"
+          [attr.aria-label]="notifications().length ? 'Open notifications, ' + (notifications().length >= 50 ? '50+' : notifications().length) + ' unread' : 'Open notifications'"
           aria-haspopup="dialog" aria-controls="admin-notification-panel" [attr.aria-expanded]="dropdownOpen()">
           <svg aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path d="M10.268 21a2 2 0 0 0 3.464 0"/>
             <path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>
           </svg>
           @if (notifications().length > 0) {
-            <span class="notification-badge">{{ notifications().length >= 50 ? '50+' : notifications().length }}</span>
+            <span class="notification-badge" aria-hidden="true">{{ notifications().length >= 50 ? '50+' : notifications().length }}</span>
           }
         </button>
 
@@ -83,13 +85,13 @@
           </div>
         }
       </div>
-      <div class="admin-profile">
-        <div class="admin-avatar">{{ adminName().charAt(0) }}</div>
+      <a class="admin-profile" routerLink="/admin/profile" [attr.aria-label]="'Open admin profile for ' + adminName()">
+        <span class="admin-avatar" aria-hidden="true">{{ adminName().charAt(0).toUpperCase() }}</span>
         <div class="admin-identity">
           <p class="admin-name" [title]="adminName()">{{ adminName() }}</p>
           <p class="admin-role">{{ adminRole() }}</p>
         </div>
-      </div>
+      </a>
     </div>
   </div>
 </header>

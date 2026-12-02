@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -22,7 +23,7 @@ import { PublicationDatePipe } from '../../../../shared/pipes/publication-date.p
 
 @Component({
   selector: 'app-admin-header',
-  imports: [CommonModule, PublicationDatePipe],
+  imports: [CommonModule, PublicationDatePipe, RouterLink],
   standalone: true,
   // Keep the stream and unread state within this authenticated admin view.
   providers: [NotificationService],

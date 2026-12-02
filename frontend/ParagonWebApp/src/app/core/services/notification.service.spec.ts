@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { of } from 'rxjs';
@@ -34,7 +35,7 @@ describe('NotificationService', () => {
     FakeEventSource.instances = [];
     vi.stubGlobal('EventSource', FakeEventSource);
     TestBed.configureTestingModule({ imports: [AdminHeaderComponent], providers: [
-      provideHttpClient(), provideHttpClientTesting(),
+      provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
       { provide: AdminAuthService, useValue: { me: () => of({ user: { username: 'Admin', role: 'admin' } }) } },
     ] });
     http = TestBed.inject(HttpTestingController);
