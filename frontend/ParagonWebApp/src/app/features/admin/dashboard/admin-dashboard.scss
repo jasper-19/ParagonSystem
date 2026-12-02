@@ -147,6 +147,7 @@
   .quick-action-arrow { width: 1rem; height: 1rem; color: #cecee3; }
   .quick-action h3 { font-size: .875rem; line-height: 1.4; font-weight: 650; overflow-wrap: anywhere; }
   .quick-action p { margin-top: .25rem; color: #cecee3; font-size: .75rem; line-height: 1.45; overflow-wrap: anywhere; }
+  .quick-action-short-label { display: none; }
 
   .activity-filters { display: flex; flex-wrap: wrap; gap: .25rem .5rem; border-bottom: 1px solid var(--dashboard-rule); margin-bottom: 1rem; }
   .activity-filters button { display: flex; align-items: center; justify-content: center; gap: .375rem; min-height: 2.75rem; padding: .5rem .625rem; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--dashboard-muted); font-size: .8125rem; }
@@ -231,12 +232,6 @@
     .dashboard-actions .quick-actions-grid { grid-template-columns: minmax(0, 1fr); align-content: stretch; }
   }
 
-  @container dashboard (max-width: 35.99rem) {
-    .quick-action { grid-template-columns: 1.75rem minmax(0, 1fr); gap: .5rem; padding-inline: .25rem; }
-    .quick-action-icon { width: 1.75rem; height: 1.75rem; padding: .375rem; }
-    .quick-action-arrow { display: none; }
-  }
-
   @media (max-width: 479px) {
     .range-controls button { padding-inline: .5625rem; }
     .activity-toolbar > p { width: 100%; }
@@ -247,6 +242,61 @@
     .application-mobile-heading > .application-status { margin-left: 2.625rem; }
   }
   @media (prefers-reduced-motion: reduce) { .range-controls button { transition: none; } }
+}
+
+@media (width < 48rem) {
+  :host {
+    --dashboard-action-clearance: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  :host ::ng-deep .dashboard-workspace {
+    padding-bottom: calc(1.5rem + var(--dashboard-action-clearance));
+
+    :is(button, a, select, [tabindex]) {
+      scroll-margin-block-end: var(--dashboard-action-clearance);
+    }
+
+    .dashboard-actions {
+      position: fixed;
+      inset: auto 0 0;
+      z-index: 40;
+      container-type: normal;
+    }
+
+    .quick-actions-section {
+      padding: .375rem max(.5rem, env(safe-area-inset-right, 0px))
+        calc(.375rem + env(safe-area-inset-bottom, 0px))
+        max(.5rem, env(safe-area-inset-left, 0px));
+      border: 0;
+      border-radius: 0;
+      box-shadow: 0 -4px 18px #00003524;
+    }
+
+    .quick-actions-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: .25rem;
+    }
+
+    .quick-action {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: .25rem;
+      min-height: 3.5rem;
+      padding: .25rem .125rem;
+      border: 0;
+      text-align: center;
+    }
+
+    .quick-action:active { background: #ffffff20; }
+    .quick-action-icon { width: 1.125rem; height: 1.125rem; padding: 0; background: transparent; }
+    .quick-action-short-label { display: block; font-size: .75rem; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+    :is(.quick-actions-section .section-heading, .quick-action-copy, .quick-action-arrow) { display: none; }
+  }
+
+  :host-context(main.blur-sm) ::ng-deep .dashboard-workspace .dashboard-actions {
+    visibility: hidden;
+  }
 }
 
 @media (hover: hover) {

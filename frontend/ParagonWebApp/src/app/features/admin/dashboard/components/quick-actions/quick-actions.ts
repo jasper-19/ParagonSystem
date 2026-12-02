@@ -10,6 +10,7 @@ export type QuickActionIcon =
 
 export interface QuickAction {
   label: string;
+  shortLabel?: string;
   description?: string;
   icon: QuickActionIcon;
   route: string;

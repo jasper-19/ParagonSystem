@@ -40,6 +40,7 @@ export class AdminDashboard {
     },
     {
       label: 'Review Applications',
+      shortLabel: 'Applications',
       description: 'Manage pending submissions',
       route: '/admin/applications',
       icon: 'clipboard-check',

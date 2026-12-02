@@ -11,7 +11,11 @@
             @case ('images') { <rect x="6" y="2" width="16" height="16" rx="2"/><path d="M18 22H2V6m4 9 5-5 4 4 3-3 4 4"/><circle cx="16" cy="7" r="1"/> }
           }
         </svg>
-        <div><h3>{{ action.label }}</h3>@if (action.description) { <p>{{ action.description }}</p> }</div>
+        <div class="quick-action-copy">
+          <h3>{{ action.label }}</h3>
+          @if (action.description) { <p>{{ action.description }}</p> }
+        </div>
+        <span class="quick-action-short-label">{{ action.shortLabel ?? action.label }}</span>
         <svg class="quick-action-arrow" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M5 12h14m-7-7 7 7-7 7"/></svg>
       </a>
     }
