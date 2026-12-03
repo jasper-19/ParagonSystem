@@ -7,7 +7,7 @@
   display: grid;
   place-items: center;
   min-height: 100dvh;
-  padding: clamp(1rem, 4vw, 3rem);
+  padding: clamp(.75rem, 3dvh, 2.5rem) clamp(.75rem, 4vw, 2.5rem);
   background:
     radial-gradient(ellipse at 12% 8%, #f6ead4, transparent 46%),
     radial-gradient(ellipse at 96% 90%, #dfe4f4, transparent 55%),
@@ -17,22 +17,21 @@
 
 .login-panel {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 40%);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 43%);
   width: 100%;
-  max-width: 64rem;
-  padding: .625rem;
-  border: 1px solid #dedce3;
-  border-radius: 1.5rem;
+  max-width: 54rem;
+  padding: .5rem;
+  border-radius: 1rem;
   background: #fffdf9;
   box-shadow: 0 1.5rem 4rem rgb(0 0 53 / .12), 0 .25rem 1rem rgb(0 0 53 / .05);
 }
 
-.login-form-panel { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: clamp(2rem, 5vw, 4.25rem); }
-.login-form-panel > header { display: grid; gap: 1rem; width: 100%; margin: 0 0 1.75rem; }
-header img { display: block; width: 3.75rem; height: 3.75rem; object-fit: contain; }
-header h1 { margin: 0; font: 400 clamp(2rem, 4vw, 3rem)/1.1 var(--font-serif); letter-spacing: -.025em; text-wrap: balance; }
-header p { margin: .625rem 0 0; color: var(--login-muted); font-size: .875rem; line-height: 1.65; overflow-wrap: anywhere; }
-form { display: grid; gap: 1.125rem; width: 100%; }
+.login-form-panel { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 2rem clamp(1.25rem, 3.75vw, 3rem); }
+.login-form-panel > header { display: grid; gap: .75rem; width: 100%; margin: 0 0 1.25rem; }
+header img { display: block; width: 3rem; height: 3rem; object-fit: contain; }
+header h1 { margin: 0; font: 400 clamp(2rem, 3vw, 2.5rem)/1.1 var(--font-serif); letter-spacing: -.025em; text-wrap: balance; }
+header p { margin: .375rem 0 0; color: var(--login-muted); font-size: .875rem; line-height: 1.65; overflow-wrap: anywhere; }
+form { display: grid; gap: .875rem; width: 100%; }
 button, input { font: inherit; }
 button { cursor: pointer; }
 button:focus-visible, input[type=checkbox]:focus-visible { outline: 2px solid var(--login-ink); outline-offset: 3px; }
@@ -72,9 +71,8 @@ button:focus-visible, input[type=checkbox]:focus-visible { outline: 2px solid va
 .login-social button:disabled, .login-secondary:disabled { cursor: default; opacity: .6; }
 .login-secondary { min-height: 2.75rem; padding: .5rem; border: 1px solid #9292a4; border-radius: var(--login-control-radius); background: white; color: var(--login-ink); }
 .login-notice { margin: 0; color: var(--login-muted); font-size: .8125rem; line-height: 1.65; }
-.login-photo-panel { display: grid; border-radius: 1rem; overflow: hidden; background: #060f44; }
-.login-photo { position: relative; min-height: 35rem; }
-.login-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center bottom; }
+.login-photo-panel { position: relative; border-radius: .75rem; overflow: hidden; background: #060f44; }
+.login-photo-panel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 ::selection { background: var(--login-gold); color: var(--login-ink); }
 @keyframes login-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .login-spinner { animation: none; } }
@@ -85,8 +83,15 @@ button:focus-visible, input[type=checkbox]:focus-visible { outline: 2px solid va
 
 @media (width < 40rem) {
   .login-form-panel { padding: 1.75rem 1.25rem; }
-  .login-form-panel > header { margin-bottom: 1.5rem; }
-  header img { width: 3.25rem; height: 3.25rem; }
+}
+
+@media (height < 45rem) {
+  .login-page { padding-block: .75rem; }
+  .login-form-panel { padding-block: 1.25rem; }
+  .login-form-panel > header { gap: .5rem; margin-bottom: 1rem; }
+  header img { width: 2.5rem; height: 2.5rem; }
+  form { gap: .625rem; }
+  .field-label { margin-bottom: .375rem; }
 }
 
 .otp-entry { position: relative; margin-block: .625rem 1rem; }
