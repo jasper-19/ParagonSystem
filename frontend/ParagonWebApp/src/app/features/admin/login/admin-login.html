@@ -1,6 +1,4 @@
 <main id="main-content" class="login-page">
-  <div class="login-shade" aria-hidden="true"></div>
-
   <section
     class="login-panel" aria-labelledby="admin-login-title"
   >
@@ -282,14 +280,10 @@
     <!-- Right: decorative panel -->
     <div class="login-photo-panel">
       <div class="login-photo">
-        <img
-          src="assets/rightgraphic.png"
-          alt=""
-          aria-hidden="true"
-          loading="lazy"
-          decoding="async"
-          draggable="false"
-        />
+        <picture>
+          <source media="(min-width: 56rem)" srcset="assets/rightgraphic.png" />
+          <img alt="" aria-hidden="true" decoding="async" draggable="false" />
+        </picture>
       </div>
     </div>
   </section>
