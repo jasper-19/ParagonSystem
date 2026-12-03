@@ -42,7 +42,7 @@ export function sanitizeAuditDetails(value: unknown, depth = 0, budget = { remai
 }
 
 type AuditOptions = { resourceId?: string; details?: Record<string, unknown>; userId?: string;
-  outcome?: "success" | "failure" };
+  outcome?: "success" | "failure"; omitUserAgent?: boolean; suppressBroadcast?: boolean };
 
 function auditInput(
   req: Request,
@@ -56,7 +56,7 @@ function auditInput(
   const actorUserId = subject && uuid.test(subject) ? subject : undefined;
   const resourceId = options.resourceId && uuid.test(options.resourceId) ? options.resourceId : undefined;
   const requestIp = req.ip && isIP(req.ip) ? req.ip : undefined;
-  const userAgent = req.get("user-agent");
+  const userAgent = options.omitUserAgent ? undefined : req.get("user-agent");
   const details = sanitizeAuditDetails(options.details ?? {}) as Record<string, unknown>;
   for (const key of ["description", "requestId", "actorType", "actorSubject", "actorRole", "resourceKey", "outcome"]) {
     delete details[key];
@@ -101,7 +101,8 @@ export function auditLog(
   const input = auditInput(req, action, resourceType, description, options);
   const write = (async () => {
     try {
-      await activityLogService.createActivityLog(input);
+      if (options.suppressBroadcast) await insertActivityLog(input);
+      else await activityLogService.createActivityLog(input);
     } catch (error) {
       // DB errors can contain SQL, credentials or PII. Emit only a bounded error code.
       const code = (error as { code?: unknown } | null)?.code;

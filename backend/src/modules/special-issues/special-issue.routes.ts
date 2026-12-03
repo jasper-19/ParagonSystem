@@ -6,8 +6,7 @@ import {
   validateParams,
   validateQuery,
 } from "../../middlewares/validate";
-import { authenticate } from "../../middlewares/authenticate";
-import { requireAdmin } from "../../middlewares/requireAdmin";
+import { adminOnly } from "../../middlewares/requireAdmin";
 import { idParamSchema } from "../../schemas/common.schema";
 import {
   updateIssueSchema,
@@ -51,16 +50,14 @@ router.get(
 
 router.get(
   "/admin",
-  authenticate,
-  requireAdmin,
+  adminOnly,
   validateQuery(specialIssueListQuerySchema),
   controller.getAdminIssues
 );
 
 router.get(
   "/admin/:slug",
-  authenticate,
-  requireAdmin,
+  adminOnly,
   controller.getAdminIssueBySlug
 );
 
@@ -68,17 +65,15 @@ router.get("/:slug", controller.getIssueBySlug);
 
 /** ADMIN */
 
-router.use(authenticate, requireAdmin);
 // Operational pause covers administrators too; public reads remain available.
-router.use((req, res, next) => {
-  if (process.env.SPECIAL_ISSUE_MUTATIONS_PAUSED === 'true' &&
-      !['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+const issueMutation: import('express').RequestHandler = (_req, res, next) => {
+  if (process.env.SPECIAL_ISSUE_MUTATIONS_PAUSED === 'true') {
     res.set({ 'Cache-Control': 'no-store', 'Retry-After': '120' });
     res.status(503).json({ error: 'Special Issue updates are temporarily paused for maintenance' });
     return;
   }
   next();
-});
+};
 
 const specialIssueUploadLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -92,6 +87,8 @@ const specialIssueUploadLimiter = rateLimit({
 
 router.post(
   "/",
+  adminOnly,
+  issueMutation,
   specialIssueUploadLimiter,
   admitSpecialIssueUpload,
   parseSpecialIssuePdfUpload,
@@ -101,6 +98,8 @@ router.post(
 
 router.patch(
   "/:id/pdf",
+  adminOnly,
+  issueMutation,
   validateParams(idParamSchema),
   specialIssueUploadLimiter,
   admitSpecialIssueUpload,
@@ -111,6 +110,8 @@ router.patch(
 
 router.patch(
   "/:id",
+  adminOnly,
+  issueMutation,
   validateParams(idParamSchema),
   validate(updateIssueSchema),
   controller.updateIssue
@@ -118,11 +119,13 @@ router.patch(
 
 router.patch(
   "/:id/status",
+  adminOnly,
+  issueMutation,
   validateParams(idParamSchema),
   validate(updateIssueStatusSchema),
   controller.updateIssueStatus
 );
 
-router.delete("/:id", validateParams(idParamSchema), controller.deleteIssue);
+router.delete("/:id", adminOnly, issueMutation, validateParams(idParamSchema), controller.deleteIssue);
 
 export default router;

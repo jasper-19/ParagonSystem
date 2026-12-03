@@ -1,6 +1,7 @@
 import { RenderMode, ServerRoute } from '@angular/ssr';
 export const serverRoutes: ServerRoute[] = [
   { path: 'admin/**', renderMode: RenderMode.Client },
+  { path: 'error/:status', renderMode: RenderMode.Client, headers: { 'X-Robots-Tag': 'noindex, nofollow' } },
   { path: '', renderMode: RenderMode.Server },
   { path: 'article/:slug', renderMode: RenderMode.Server },
   { path: 'top-stories', renderMode: RenderMode.Server },

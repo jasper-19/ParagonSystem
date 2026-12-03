@@ -20,15 +20,25 @@ export const googleStart = asyncHandler(async (req: Request, res: Response) => {
 
 export const googleCallback = asyncHandler(async (req: Request, res: Response) => {
   const destination = googleLoginDestination();
-  let step = 'callback-parameters';
+  const id = pendingChallengeId(req);
+  const state = req.query.state;
+  if (!id || typeof state !== 'string' || !state || state.length > 256) {
+    res.redirect(303, `${destination}?google=error`);
+    return;
+  }
+
+  let step = 'oauth-state';
+  let verifiedState = false;
   try {
-    const id = pendingChallengeId(req);
-    const state = req.query.state;
-    const code = req.query.code;
-    if (!id || typeof state !== 'string' || state.length > 256 || typeof code !== 'string' || code.length > 4096) throw loginError();
-    step = 'oauth-state';
     const pending = await challenges.consumeOAuth(id, state);
-    if (!pending) throw loginError();
+    if (!pending) {
+      res.redirect(303, `${destination}?google=error`);
+      return;
+    }
+    verifiedState = true;
+    const code = req.query.code;
+    step = 'callback-parameters';
+    if (typeof code !== 'string' || !code || code.length > 4096) throw loginError();
     step = 'google-identity';
     const identity = await finishGoogleOAuth(code, pending.data);
     step = 'account-link';
@@ -63,7 +73,8 @@ export const googleCallback = asyncHandler(async (req: Request, res: Response) =
   } catch {
     // Log only the fixed step name. OAuth errors can contain credentials.
     console.warn('[GOOGLE_LOGIN_CALLBACK_FAILED]', { step });
-    await clearPendingLogin(req, res);
+    // Only a callback carrying the matching single-use state can clear this login.
+    if (verifiedState) await clearPendingLogin(req, res);
     res.redirect(303, `${destination}?google=error`);
   }
 });

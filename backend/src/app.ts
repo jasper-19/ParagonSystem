@@ -7,7 +7,8 @@ import pool from "./config/db";
 import { localUploadsMiddleware } from "./storage/local-uploads.middleware";
 import { requestReceiveDeadline } from "./middlewares/request-receive-deadline";
 import { errorHandler } from "./middlewares/errorHandler";
-import { getAllowedOrigins } from "./config/security";
+import { getAllowedOrigins, getRequestSecurityConfig } from "./config/security";
+import { protectRequestTarget } from "./middlewares/request-target";
 import { csrfProtection } from "./middlewares/csrf";
 import { enforceMaintenanceMode } from "./middlewares/maintenance";
 import { pdfConfig } from "./config/pdf";
@@ -17,18 +18,13 @@ import { auditRequestFailures } from "./modules/activity-logs/activity-log.middl
 import { mediaDeliveryMode } from './storage/publication-media-path';
 
 const app = express();
-const isProduction = process.env.NODE_ENV === "production";
+const requestSecurity = getRequestSecurityConfig();
 
 app.use(requestReceiveDeadline);
 
 app.set("etag", "strong"); // Enable strong ETag headers for caching
 app.disable("x-powered-by");
-app.set(
-  "trust proxy",
-  isProduction
-    ? Math.max(1, Number(process.env.TRUST_PROXY_HOPS) || 1)
-    : false
-);
+app.set("trust proxy", requestSecurity.trustedProxyHops || false);
 
 app.use((req, res, next) => {
   if (req.method === "TRACE" || req.method === "CONNECT") {
@@ -47,6 +43,8 @@ app.use(
     },
   })
 );
+
+app.use(auditRequestFailures);
 
 // Restrict CORS to the Angular frontend origin only
 const allowedOrigins = getAllowedOrigins();
@@ -69,13 +67,13 @@ app.use(
       "Range",
       "If-Range",
     ],
-    exposedHeaders: ["X-Page", "X-Page-Size", "X-Has-More", "Accept-Ranges", "Content-Range", "Content-Encoding", "ETag"],
+    exposedHeaders: ["X-Page", "X-Page-Size", "X-Has-More", "Accept-Ranges", "Content-Range", "Content-Encoding", "ETag", "Retry-After", "RateLimit-Limit", "RateLimit-Remaining", "RateLimit-Reset", "RateLimit-Policy"],
     credentials: true,
     maxAge: 600,
   })
 );
 
-app.use("/api", auditRequestFailures);
+app.use(protectRequestTarget);
 
 function isBodylessRead(req: express.Request): boolean {
   return ['GET', 'HEAD'].includes(req.method) && !req.get('transfer-encoding') &&
@@ -92,23 +90,27 @@ function isProtectedMediaRead(req: express.Request): boolean {
 // request budget separate from sign-in, recruitment and other API requests.
 app.use('/api', rateLimit({
   windowMs: 60_000,
-  max: 600,
+  limit: requestSecurity.mediaLimit,
   skip: req => !isProtectedMediaRead(req),
   standardHeaders: true,
   legacyHeaders: false,
-  message: { error: 'Too many media requests. Please try again later.' },
+  handler: (_req, res) => {
+    res.set("Cache-Control", "no-store").status(429).json({ error: "Too many media requests. Please try again later." });
+  },
 }));
 
 // Apply the per-IP limit before buffering or parsing request bodies.
 const apiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  max: 300,
+  windowMs: requestSecurity.apiWindowMs,
+  limit: requestSecurity.apiLimit,
   standardHeaders: true,
   legacyHeaders: false,
   // Bodyless byte-range reads use the PDF endpoint's own admission limits.
   skip: req => isProtectedMediaRead(req) || (isBodylessRead(req) &&
     /^\/special-issues\/pdf\/[a-f0-9-]{36}$/.test(req.path)),
-  message: { error: "Too many requests, please try again later." },
+  handler: (_req, res) => {
+    res.set("Cache-Control", "no-store").status(429).json({ error: "Too many requests, please try again later." });
+  },
 });
 app.use("/api", apiLimiter);
 app.use("/api", csrfProtection);
@@ -122,8 +124,8 @@ const requestBodyLimitMb = Number.isFinite(configuredBodyLimitMb)
   : 5;
 const requestBodyLimit = `${requestBodyLimitMb}mb`;
 app.use('/api/auth/mail-relay/claim', express.json({ limit: '2kb', inflate: false, type: () => true }));
-app.use(express.json({ limit: requestBodyLimit, inflate: false }));
-app.use(express.urlencoded({ extended: false, limit: requestBodyLimit, inflate: false }));
+app.use("/api", express.json({ limit: requestBodyLimit, inflate: false }));
+app.use("/api", express.urlencoded({ extended: false, limit: requestBodyLimit, inflate: false }));
 
 app.use("/api", enforceMaintenanceMode);
 
@@ -159,8 +161,8 @@ const probeReadiness = cachedProbe(async () => {
         pdfProcessor: pdfAvailable,
       },
     };
-  } catch (error) {
-    console.error("Readiness check failed:", error);
+  } catch {
+    console.error("Readiness check failed");
 
     return { ready: false };
   }
@@ -183,7 +185,7 @@ export { initializeDatabase } from "./config/db";
 app.use("/api", routes);
 
 app.use((_req, res) => {
-  res.status(404).json({ error: "Not found" });
+  res.set("Cache-Control", "no-store").status(404).json({ error: "Not found" });
 });
 
 // Centralized error handler — must be the last middleware registered

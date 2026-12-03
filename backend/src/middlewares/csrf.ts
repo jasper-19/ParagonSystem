@@ -19,7 +19,7 @@ export function requireTrustedBrowserRequest(
   next: NextFunction
 ): void {
   if (!isTrustedBrowserRequest(req)) {
-    res.status(403).json({ error: "Untrusted request origin" });
+    res.set("Cache-Control", "no-store").status(403).json({ error: "Untrusted request origin" });
     return;
   }
 

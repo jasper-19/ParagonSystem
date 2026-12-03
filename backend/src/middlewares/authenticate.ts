@@ -15,9 +15,8 @@ declare global {
 }
 
 /**
- * Express middleware that verifies a Bearer JWT in the Authorization header.
- * Attaches the decoded payload to req.user on success.
- * Returns 401 if the header is missing, malformed, or the token is invalid/expired.
+ * Verifies the bearer or cookie credential and its active server-side session.
+ * Attaches the authorized identity to req.user on success.
  */
 export async function authenticate(
   req: Request,
@@ -42,6 +41,12 @@ async function authenticateSession(
   next: NextFunction,
   touchSession: boolean
 ): Promise<void> {
+  res.set({
+    "Cache-Control": "no-store, private",
+    Expires: "0",
+    Pragma: "no-cache",
+  });
+
   const authToken = getAuthToken(req);
 
   if (!authToken) {
@@ -49,40 +54,38 @@ async function authenticateSession(
     return;
   }
 
+  let payload: AuthTokenPayload;
   try {
-    const payload = verifyAuthToken(authToken.token);
+    payload = verifyAuthToken(authToken.token);
+  } catch (error) {
+    if (error instanceof Error && error.message.startsWith("JWT_SECRET")) {
+      next(new Error("Authentication configuration error"));
+      return;
+    }
+    res.status(401).json({ error: "Invalid or expired token" });
+    return;
+  }
 
-    if (payload.sub !== "env-admin") {
-      const active = await sessionRepository.validateAndTouchSession(
+  if (payload.sub !== "env-admin") {
+    let active: boolean;
+    try {
+      active = await sessionRepository.validateAndTouchSession(
         payload.sub,
         payload.sid as string,
         payload,
         touchSession
       );
-
-      if (!active) {
-        res.status(401).json({ error: "Invalid or expired token" });
-        return;
-      }
-    }
-
-    req.user = payload;
-    res.set({
-      "Cache-Control": "no-store, private",
-      Expires: "0",
-      Pragma: "no-cache",
-    });
-    next();
-  } catch (error) {
-    if (
-      error instanceof Error &&
-      error.message.includes("JWT_SECRET")
-    ) {
-      console.error("[authenticate] Authentication configuration error:", error);
-      res.status(500).json({ error: "Internal server error" });
+    } catch {
+      next(Object.assign(new Error("Session verification unavailable"), { statusCode: 503 }));
       return;
     }
 
-    res.status(401).json({ error: "Invalid or expired token" });
+    if (!active) {
+      res.status(401).json({ error: "Invalid or expired token" });
+      return;
+    }
   }
+
+  req.user = payload;
+  next();
 }

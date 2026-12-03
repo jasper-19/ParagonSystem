@@ -1,6 +1,8 @@
 import { Server } from "socket.io";
-import { Server as HttpServer } from "http";
-import { getAllowedOrigins, isAllowedOrigin } from "../config/security";
+import { Server as HttpServer, type IncomingMessage } from "http";
+import { isIP } from "node:net";
+import { ipKeyGenerator } from "express-rate-limit";
+import { getAllowedOrigins, getRequestSecurityConfig, isAllowedOrigin } from "../config/security";
 import { getAuthToken, verifyAuthToken } from "../security/auth-token";
 import * as sessionRepository from "../modules/auth/session.repository";
 import { authorizeLiveAdmin } from "../security/live-session";
@@ -9,7 +11,41 @@ let io: Server;
 
 export const ADMIN_SOCKET_ROOM = "authenticated-admins";
 
+function createHandshakeAdmission() {
+  const { socketHandshakeLimit, trustedProxyHops } = getRequestSecurityConfig();
+  const counts = new Map<string, number>();
+  let windowEnd = 0;
+  let reported = false;
+
+  return (req: IncomingMessage): boolean => {
+    const now = Date.now();
+    if (now >= windowEnd) {
+      counts.clear();
+      windowEnd = now + 60_000;
+      reported = false;
+    }
+
+    const forwardedHeader = req.headers["x-forwarded-for"];
+    const forwarded = typeof forwardedHeader === "string" ? forwardedHeader.split(",") : undefined;
+    const candidate = trustedProxyHops > 0 ? forwarded?.at(-trustedProxyHops)?.trim() : undefined;
+    const address = candidate && isIP(candidate) ? candidate : req.socket.remoteAddress;
+    const key = address && isIP(address) ? ipKeyGenerator(address) : "unknown";
+    const count = counts.get(key);
+    // Bound memory even during a burst from unrelated addresses.
+    if ((count ?? 0) >= socketHandshakeLimit || (count === undefined && counts.size >= 10_000)) {
+      if (!reported) {
+        console.warn("[SOCKET_HANDSHAKE_RATE_LIMITED]");
+        reported = true;
+      }
+      return false;
+    }
+    counts.set(key, (count ?? 0) + 1);
+    return true;
+  };
+}
+
 export function initializeSocket(server: HttpServer) {
+  const admitHandshake = createHandshakeAdmission();
   io = new Server(server, {
     cors: {
       origin: getAllowedOrigins(),
@@ -23,7 +59,7 @@ export function initializeSocket(server: HttpServer) {
       // Anonymous non-browser subscribers are public only; cookie credentials
       // require a trusted browser origin even for WebSocket upgrades.
       const allowed = origin ? isAllowedOrigin(origin) : !req.headers.cookie;
-      callback(null, allowed);
+      callback(null, allowed && admitHandshake(req));
     },
   });
 

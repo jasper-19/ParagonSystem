@@ -1,5 +1,6 @@
 import { RequestHandler } from "express";
 import { auditLog, auditRequestId } from "./activity-log.audit";
+import { requestTargetViolation } from "../../middlewares/request-target";
 
 const modules = new Map<string, string>(Object.entries({
   auth: "AUTH", users: "USERS", articles: "ARTICLES", applications: "APPLICATIONS",
@@ -17,13 +18,17 @@ let suppressedFailureAudits = 0;
 
 /** Register before guards; capture denials without recording credentials or raw URLs. */
 export const auditRequestFailures: RequestHandler = (req, res, next) => {
-  const module = modules.get(req.path.split("/")[1] ?? "") ?? "SYSTEM";
-  auditRequestId(req);
+  const apiRoute = /^\/api(?=\/|\?|$)(?:\/([^/?]+))?/i.exec(req.originalUrl);
+  const module = modules.get(apiRoute?.[1]?.toLowerCase() ?? "") ?? "SYSTEM";
+  if (apiRoute) auditRequestId(req);
   res.once("finish", () => {
     const status = res.statusCode;
     if (status < 400) return;
+    const violation = requestTargetViolation(req);
+    if (!apiRoute && !violation) return;
     const mutation = ["POST", "PUT", "PATCH", "DELETE"].includes(req.method);
-    const action = status === 401 ? "AUTHENTICATION_FAILED"
+    const action = violation ? "REQUEST_TARGET_BLOCKED"
+      : status === 401 ? "AUTHENTICATION_FAILED"
       : status === 403 ? "ACCESS_DENIED"
       : status === 429 ? "RATE_LIMITED"
       : mutation ? "REQUEST_FAILED" : undefined;
@@ -45,8 +50,11 @@ export const auditRequestFailures: RequestHandler = (req, res, next) => {
     failureAuditsInFlight++;
     void auditLog(req, action, module, `${req.method} ${module} request failed (${status})`, {
       outcome: "failure",
+      omitUserAgent: true,
+      suppressBroadcast: true,
       details: {
         method: req.method, status,
+        ...(violation ? { reason: violation } : {}),
         ...(typeof req.route?.path === "string" ? { route: req.route.path } : {}),
       },
     }).finally(() => { failureAuditsInFlight--; });

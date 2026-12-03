@@ -30,6 +30,7 @@ describe('Admin Google and email-code login', () => {
     query = {};
     auth = {
       loginChallenge: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 404 }))),
+      startGoogleLogin: vi.fn(),
       login: vi.fn(() => of({ twoFactorRequired: true, maskedEmail: 'f***@gmail.com' })),
       linkGoogleAccount: vi.fn(() => of({ ok: true })),
       verifyLoginCode: vi.fn(() => of({ ok: true })),
@@ -79,13 +80,34 @@ describe('Admin Google and email-code login', () => {
   });
 
   it('returns to the requested admin page after successful verification', async () => {
-    query = { returnUrl: '/admin/profile' };
+    query = { returnUrl: '/admin/profile?view=account#details' };
     auth['loginChallenge']!.mockReturnValue(of({ kind: 'email', maskedEmail: 'f***@gmail.com' }));
     await create(true);
     component.codeForm.setValue({ code: '012345' });
     component.verifyCode();
     expect(auth['verifyLoginCode']).toHaveBeenCalledWith('012345');
-    expect(navigate).toHaveBeenCalledWith('/admin/profile');
+    expect(navigate).toHaveBeenCalledWith('/admin/profile?view=account#details');
+  });
+
+  it.each([
+    '//example.test/admin',
+    '/admin/../outside',
+    '/admin/%2e%2e/outside',
+    '/admin/profile%2fsettings',
+    '/admin/profile%5csettings',
+    '/admin/profile(aux:login)',
+    '/admin/%',
+    '/admin/login;view=other',
+    '/admin/%6cogin/verify',
+    '/admin/login/verify',
+  ])('drops an unsafe return destination %s throughout verification', async returnUrl => {
+    query = { returnUrl };
+    auth['loginChallenge']!.mockReturnValue(of({ kind: 'email', maskedEmail: 'f***@gmail.com' }));
+    await create(true);
+    expect(component.routeReturnUrl).toBeNull();
+    component.codeForm.setValue({ code: '012345' });
+    component.verifyCode();
+    expect(navigate).toHaveBeenCalledWith('/admin');
   });
 
   it('offers a way back when the verification request is missing', async () => {
@@ -137,6 +159,24 @@ describe('Admin Google and email-code login', () => {
     expect(auth['finishGoogleLogin']).toHaveBeenCalledOnce(); expect(navigate).not.toHaveBeenCalled();
     expect(component.error()).toContain('could not be verified');
   });
+
+  it('returns an authenticated non-admin to the homepage after Google sign-in', async () => {
+    query = { google: 'success', returnUrl: '/admin/profile' };
+    auth['finishGoogleLogin']!.mockReturnValue(of({ user: { role: 'staff' } }));
+    await create();
+    expect(navigate).toHaveBeenCalledWith('/');
+  });
+
+  it.each(['invalid', 'https://accounts.google.com@example.test', 'blob:https://accounts.google.com/example'])(
+    'rejects an invalid Google authorization URL %s',
+    async authorizationUrl => {
+      auth['startGoogleLogin']!.mockReturnValue(of({ authorizationUrl }));
+      await create();
+      component.startGoogleLogin();
+      expect(component.loading()).toBe(false);
+      expect(component.error()).toBe('Unable to start Google sign-in.');
+    },
+  );
 
   it('limits resend requests during the countdown', async () => {
     vi.useFakeTimers();

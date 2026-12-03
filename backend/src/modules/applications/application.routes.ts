@@ -1,9 +1,8 @@
-import { Router } from "express";
+import { Router, type NextFunction, type Request, type Response } from "express";
 import rateLimit from "express-rate-limit";
 import * as controller from "./application.controller";
 import { validate, validateParams, validateQuery } from "../../middlewares/validate";
-import { authenticate } from "../../middlewares/authenticate";
-import { requireAdmin } from "../../middlewares/requireAdmin";
+import { adminOnly } from "../../middlewares/requireAdmin";
 import { idParamSchema } from "../../schemas/common.schema";
 import {
   applicationListQuerySchema,
@@ -33,17 +32,15 @@ router.get("/settings", controller.getApplicationSettings);
 // POST   /api/applications  – public: anyone can submit an application
 router.post("/", submitLimiter, validate(createApplicationSchema), controller.createApplication);
 
-// All routes below are admin-only
-router.use(authenticate, requireAdmin);
+router.patch("/settings", adminOnly, validate(updateApplicationSettingsSchema), controller.updateApplicationSettings);
 
-router.patch("/settings", validate(updateApplicationSettingsSchema), controller.updateApplicationSettings);
+router.get("/", adminOnly, validateQuery(applicationListQuerySchema), controller.getApplications);
 
-router.get("/", validateQuery(applicationListQuerySchema), controller.getApplications);
-
-router.get("/:id", validateParams(idParamSchema), controller.getApplicationById);
+router.get("/:id", adminOnly, validateParams(idParamSchema), controller.getApplicationById);
 
 router.patch(
   "/:id/status",
+  adminOnly,
   validateParams(idParamSchema),
   validate(updateStatusSchema),
   controller.updateStatus
@@ -51,6 +48,7 @@ router.patch(
 
 router.patch(
   "/:id/interview",
+  adminOnly,
   validateParams(idParamSchema),
   validate(scheduleInterviewSchema),
   controller.scheduleInterview
@@ -58,12 +56,14 @@ router.patch(
 
 router.patch(
   "/:id/interview-complete",
+  adminOnly,
   validateParams(idParamSchema),
   controller.markInterviewed
 );
 
 router.patch(
   "/:id/interview-notes",
+  adminOnly,
   validateParams(idParamSchema),
   validate(interviewNotesSchema),
   controller.addInterviewNotes
@@ -71,6 +71,7 @@ router.patch(
 
 router.patch(
   "/:id/accept",
+  adminOnly,
   validateParams(idParamSchema),
   validate(acceptApplicationSchema),
   controller.acceptApplication
@@ -78,19 +79,24 @@ router.patch(
 
 router.patch(
   "/:id/reject",
+  adminOnly,
   validateParams(idParamSchema),
-  (req, _res, next) => { req.body ??= {}; next(); },
+  (req: Request, _res: Response, next: NextFunction) => {
+    req.body ??= {};
+    next();
+  },
   validate(acceptApplicationSchema),
   controller.rejectApplication
 );
 
 router.patch(
   "/:id/assign",
+  adminOnly,
   validateParams(idParamSchema),
   validate(assignApplicationSchema),
   controller.assignApplication
 );
 
-router.delete("/:id", validateParams(idParamSchema), controller.deleteApplication);
+router.delete("/:id", adminOnly, validateParams(idParamSchema), controller.deleteApplication);
 
 export default router;

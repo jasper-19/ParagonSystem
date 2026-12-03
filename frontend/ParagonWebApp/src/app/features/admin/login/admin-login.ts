@@ -1,11 +1,12 @@
 import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
-import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, Router, RouterModule, UrlSerializer } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, Subscription, take, timer } from 'rxjs';
 import { AdminAuthService, LoginResult } from '../../../core/services/admin-auth.service';
+import { adminReturnUrl } from '../../../core/guards/admin-return-url';
 
 @Component({
   selector: 'app-admin-login',
@@ -18,6 +19,7 @@ export class AdminLoginComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly auth = inject(AdminAuthService);
   private readonly router = inject(Router);
+  private readonly urlSerializer = inject(UrlSerializer);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private resendCountdown?: Subscription;
@@ -30,7 +32,6 @@ export class AdminLoginComponent implements OnInit {
   readonly factor = signal<'email' | 'authenticator' | null>(null);
   readonly emailStep = computed(() => this.factor() === 'email');
   readonly codeStep = computed(() => this.factor() !== null);
-  readonly routeReturnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
   readonly digitSlots = [0, 1, 2, 3, 4, 5];
   readonly googleLinkStep = signal(false);
   readonly googleConfirmStep = signal(false);
@@ -62,7 +63,11 @@ export class AdminLoginComponent implements OnInit {
       this.auth.finishGoogleLogin().pipe(
         finalize(() => this.loading.set(false)), takeUntilDestroyed(this.destroyRef)
       ).subscribe({
-        next: response => response.user ? this.navigateAfterLogin() : this.error.set('Please sign in again.'),
+        next: ({ user }) => {
+          if (user?.role === 'admin') this.navigateAfterLogin();
+          else if (user) void this.router.navigateByUrl('/');
+          else this.error.set('Please sign in again.');
+        },
         error: () => this.error.set('Your Google session could not be verified. Please sign in again.'),
       });
       return;
@@ -103,13 +108,17 @@ export class AdminLoginComponent implements OnInit {
     this.error.set(null);
     this.auth.startGoogleLogin().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: result => {
-        const url = new URL(result.authorizationUrl);
-        if (url.origin !== 'https://accounts.google.com') {
-          this.loading.set(false);
-          this.error.set('Unable to start Google sign-in.');
-          return;
+        try {
+          const url = new URL(result.authorizationUrl);
+          if (url.protocol === 'https:' && url.host === 'accounts.google.com' && !url.username && !url.password) {
+            window.location.assign(url.href);
+            return;
+          }
+        } catch {
+          // Present the same message for an invalid or unusable authorization URL.
         }
-        window.location.assign(url.href);
+        this.loading.set(false);
+        this.error.set('Unable to start Google sign-in.');
       },
       error: err => { this.loading.set(false); this.error.set(this.getLoginErrorMessage(err)); },
     });
@@ -190,7 +199,11 @@ export class AdminLoginComponent implements OnInit {
   }
 
   private returnQuery(): { returnUrl: string | null } {
-    return { returnUrl: this.route.snapshot.queryParamMap.get('returnUrl') };
+    return { returnUrl: this.routeReturnUrl };
+  }
+
+  get routeReturnUrl(): string | null {
+    return adminReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'), this.urlSerializer);
   }
 
   private openVerification(): void {
@@ -198,10 +211,7 @@ export class AdminLoginComponent implements OnInit {
   }
 
   private navigateAfterLogin(): void {
-    const requested = this.route.snapshot.queryParamMap.get('returnUrl');
-    const path = requested?.split(/[?#]/)[0];
-    const safe = path === '/admin' || (path?.startsWith('/admin/') && path !== '/admin/login' && path !== '/admin/login/verify');
-    void this.router.navigateByUrl(safe && requested ? requested : '/admin');
+    void this.router.navigateByUrl(this.routeReturnUrl ?? '/admin');
   }
 
   togglePasswordVisibility(): void {

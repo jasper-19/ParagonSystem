@@ -74,3 +74,12 @@ test("malformed JSON details stay out of responses and logs", async () => {
   assert.equal(calls.length, 1);
   assert.doesNotMatch(JSON.stringify(calls[0]?.arguments), /secret-detail/);
 });
+
+test("framework decoding and parsing errors do not reflect request details", async () => {
+  const invalidPath = await requestError(Object.assign(new URIError(internalMessage), { status: 400 }));
+  assert.deepEqual(invalidPath, { status: 400, body: { error: "Invalid request path" } });
+  const charset = await requestError(Object.assign(new Error(internalMessage), {
+    status: 415, statusCode: 415, type: "charset.unsupported",
+  }));
+  assert.deepEqual(charset, { status: 415, body: { error: "Unsupported Media Type" } });
+});

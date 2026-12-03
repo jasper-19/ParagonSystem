@@ -34,6 +34,32 @@ test("WebSocket upgrades reject untrusted origins and originless cookies", async
   } finally { await new Promise<void>(resolve => io.close(() => resolve())); }
 });
 
+test("realtime admission limits fresh handshakes and ignores forwarding headers on direct connections", async () => {
+  const priorLimit = process.env.SOCKET_HANDSHAKE_LIMIT_PER_MINUTE;
+  process.env.SOCKET_HANDSHAKE_LIMIT_PER_MINUTE = "1";
+  const server = createServer();
+  const io = initializeSocket(server);
+  if (priorLimit === undefined) delete process.env.SOCKET_HANDSHAKE_LIMIT_PER_MINUTE;
+  else process.env.SOCKET_HANDSHAKE_LIMIT_PER_MINUTE = priorLimit;
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const port = (server.address() as AddressInfo).port;
+  const url = `http://127.0.0.1:${port}/socket.io/?EIO=4&transport=polling`;
+  try {
+    const first = await fetch(url);
+    assert.equal(first.status, 200);
+    const { sid } = JSON.parse((await first.text()).slice(1));
+    const nextPoll = await fetch(`${url}&sid=${sid}`, { method: "POST", body: "40" });
+    assert.equal(nextPoll.status, 200);
+    await nextPoll.text();
+    const denied = await fetch(url, { headers: { "X-Forwarded-For": "192.0.2.55" } });
+    assert.equal(denied.status, 403);
+    await denied.text();
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>(resolve => io.close(() => resolve()));
+  }
+});
+
 test("an active admin socket loses private delivery after credentials change", async () => {
   let hash = 'original-hash';
   let version = '0';

@@ -58,19 +58,19 @@ const passwordLimiter = rateLimit({
 
 router.post(
   "/login",
-  loginLimiter,
   requireTrustedBrowserRequest,
+  loginLimiter,
   validate(loginSchema),
   login
 );
 router.post("/logout", authenticate, logout);
-router.post('/google/start', challengeLimiter, requireTrustedBrowserRequest, googleStart);
+router.post('/google/start', requireTrustedBrowserRequest, challengeLimiter, googleStart);
 router.get('/google/callback', challengeLimiter, googleCallback);
-router.post('/google/link', loginLimiter, requireTrustedBrowserRequest, validate(loginSchema), googleLink);
+router.post('/google/link', requireTrustedBrowserRequest, loginLimiter, validate(loginSchema), googleLink);
 router.get('/login/challenge', challengeLimiter, loginChallenge);
-router.post('/login/cancel', challengeLimiter, requireTrustedBrowserRequest, cancelLogin);
-router.post('/2fa/verify', challengeLimiter, requireTrustedBrowserRequest, validate(emailCodeSchema), verifyLoginCode);
-router.post('/2fa/resend', challengeLimiter, requireTrustedBrowserRequest, resendEmailCode);
+router.post('/login/cancel', requireTrustedBrowserRequest, challengeLimiter, cancelLogin);
+router.post('/2fa/verify', requireTrustedBrowserRequest, challengeLimiter, validate(emailCodeSchema), verifyLoginCode);
+router.post('/2fa/resend', requireTrustedBrowserRequest, challengeLimiter, resendEmailCode);
 router.get("/me", authenticate, me);
 router.patch("/password", authenticate, passwordLimiter, validate(changePasswordSchema), changePassword);
 router.patch("/2fa", authenticate, validate(twoFaPreferenceSchema), setTwoFaEnabled);

@@ -1,5 +1,7 @@
 import { Request, Response, NextFunction } from "express";
+import { STATUS_CODES } from "node:http";
 import { PdfProcessingError } from "../modules/special-issues/pdf-processing/pdf.types";
+import { auditRequestId } from "../modules/activity-logs/activity-log.audit";
 
 export interface AppError extends Error {
   statusCode?: number;
@@ -33,15 +35,18 @@ export function errorHandler(
       ? requestedStatusCode
       : 500;
 
-  // JSON parser errors can include submitted secrets from the raw request body.
+  // Parser errors and route-decoding errors may contain request input.
   const invalidJson = err.type === "entity.parse.failed";
-  const message = invalidJson ? "Invalid JSON request body" : err.message;
-  console.error(
-    `[ERROR] ${new Date().toISOString()} ${req.method} ${req.path} – ${statusCode}:`,
-    message
-  );
-  if (!invalidJson && process.env.NODE_ENV !== "production") {
-    console.error(err.stack);
+  const message = invalidJson ? "Invalid JSON request body"
+    : err instanceof URIError ? "Invalid request path"
+    : !err.type && Number.isInteger(err.statusCode) ? err.message
+    : STATUS_CODES[statusCode] ?? "Request failed";
+  if (statusCode >= 500 || process.env.NODE_ENV !== "production") {
+    console.error("[HTTP_REQUEST_ERROR]", { requestId: auditRequestId(req), status: statusCode });
+  }
+  if (res.headersSent) {
+    _next(new Error("Response interrupted"));
+    return;
   }
 
   // Send a sanitized response — stack traces never reach the client
@@ -65,6 +70,6 @@ export function errorHandler(
     response["usage"] = err.usage;
   }
 
-  res.status(statusCode).json(response);
+  res.set("Cache-Control", "no-store").status(statusCode).json(response);
   
 }
