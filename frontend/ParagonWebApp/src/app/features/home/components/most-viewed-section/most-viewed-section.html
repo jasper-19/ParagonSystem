@@ -2,7 +2,7 @@
   <div class="pub-container">
     <div class="pub-section-heading">
       <h2 id="most-viewed-heading">Most viewed articles</h2>
-      <a routerLink="/top-stories" [queryParams]="{ sort: 'mostViewed' }" class="pub-section-link">View all popular articles <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6" /></svg></a>
+      <a routerLink="/top-articles" [queryParams]="{ sort: 'mostViewed' }" class="pub-section-link">View all popular articles <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6" /></svg></a>
     </div>
     <ol *ngIf="articles.length; else mostViewedEmpty" class="pub-popular-list">
       <li *ngFor="let article of articles; let i = index" class="pub-popular-item">

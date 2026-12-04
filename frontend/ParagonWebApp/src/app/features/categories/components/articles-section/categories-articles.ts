@@ -31,9 +31,11 @@ export class CategoriesArticles
 
   @Input() initialLoading: boolean = false;
   @Input() errorMessage: string | null = null;
+  @Input() canClearTopics = false;
 
   @Output() loadMore = new EventEmitter<void>();
   @Output() retry = new EventEmitter<void>();
+  @Output() clearTopics = new EventEmitter<void>();
 
   @ViewChild('anchor')
   anchor!: ElementRef<HTMLDivElement>;

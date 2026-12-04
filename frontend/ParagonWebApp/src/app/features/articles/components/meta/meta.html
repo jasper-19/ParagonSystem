@@ -1,5 +1,5 @@
 <header class="article-header"><div class="article-header-inner">
-  <nav aria-label="Article navigation" class="article-navigation"><a routerLink="/top-stories"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg>All stories</a><span aria-hidden="true">/</span><a routerLink="/top-stories" [queryParams]="{category:category}" class="article-category">{{ category }}</a></nav>
+  <nav aria-label="Article navigation" class="article-navigation"><a routerLink="/top-articles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20 12H4m6-6-6 6 6 6"/></svg>All stories</a><span aria-hidden="true">/</span><a routerLink="/top-articles" [queryParams]="{category:category}" class="article-category">{{ category }}</a></nav>
   <h1>{{ title }}</h1>
   <p *ngIf="excerpt" class="article-deck">{{ excerpt }}</p>
   <div class="article-byline-row"><div class="article-byline">

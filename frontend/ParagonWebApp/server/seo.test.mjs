@@ -72,11 +72,24 @@ test('unknown routes, invalid slugs, unpublished issues and failures have real s
 test('preview and query variants are noindex; clean routes retain SSR status', async () => {
   const render = async () => new Response('page', { headers: { 'Content-Type': 'text/html' } });
   const handler = createPublicPageHandler({ siteOrigin: origin, apiBase, render });
-  assert.equal((await handler(request('/top-stories?search=term'))).headers.get('x-robots-tag'), 'noindex');
-  assert.equal((await handler(request('/top-stories'))).headers.get('x-robots-tag'), null);
-  assert.equal((await handler(request('/top-stories?utm_source=facebook'))).headers.get('x-robots-tag'), null);
+  assert.equal((await handler(request('/top-articles'))).status, 200);
+  assert.equal((await handler(request('/top-articles?q=term&topic=campus'))).headers.get('x-robots-tag'), 'noindex');
+  assert.equal((await handler(request('/top-articles'))).headers.get('x-robots-tag'), null);
+  assert.equal((await handler(request('/top-articles?utm_source=facebook'))).headers.get('x-robots-tag'), null);
   assert.equal((await createPublicPageHandler({ siteOrigin: origin, apiBase, render, preview: true })(request('/'))).headers.get('x-robots-tag'), 'noindex');
   assert.equal((await handler(request('/join/'))).status, 308);
+});
+
+test('legacy archive links permanently redirect with their filters intact', async () => {
+  const query = '?category=News&sort=mostViewed&q=campus+life&topic=campus&topic=sports';
+  const handler = createPublicPageHandler({ siteOrigin: origin, apiBase,
+    render: async () => assert.fail('Redirects must not render the archive') });
+  for (const [path, method] of [['/top-stories', 'GET'], ['/top-stories/', 'HEAD']]) {
+    const response = await handler(request(`${path}${query}`, method));
+    assert.equal(response.status, 308);
+    assert.equal(response.headers.get('location'), `${origin}/top-articles${query}`);
+    assert.equal(await response.text(), '');
+  }
 });
 
 test('information routes render directly while unapproved policy drafts remain noindex', async () => {
@@ -104,6 +117,8 @@ test('static sitemap includes publication and contact pages but excludes unappro
   const response = await handler(request('/sitemaps/pages.xml'));
   assert.equal(response.status, 200);
   const xml = await response.text();
+  assert.match(xml, /<loc>https:\/\/news.example\/top-articles<\/loc>/);
+  assert.doesNotMatch(xml, /top-stories/);
   assert.match(xml, /<loc>https:\/\/news.example\/our-story<\/loc>/);
   assert.match(xml, /<loc>https:\/\/news.example\/contact-us<\/loc>/);
   assert.doesNotMatch(xml, /ethics-policy|privacy-policy|terms-of-service/);

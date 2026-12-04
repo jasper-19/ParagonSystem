@@ -5,7 +5,7 @@ import { Article } from '../../models/article.model';
 import { SeoService, SEO_SITE_ORIGIN } from './seo.service';
 
 describe('SEO across public navigation', () => {
-  it('gives information pages their own metadata and keeps policy drafts out of search results', () => {
+  it('sets public page metadata and keeps policy drafts out of search results', () => {
     const router = { url: '/our-story', events: new Subject() };
     TestBed.configureTestingModule({ providers: [
       { provide: Router, useValue: router },
@@ -13,6 +13,7 @@ describe('SEO across public navigation', () => {
     ] });
     const seo = TestBed.inject(SeoService);
     const pages = [
+      ['/top-articles', 'Top Articles', false],
       ['/our-story', 'Our Story', false],
       ['/ethics-policy', 'Ethics Policy', true],
       ['/contact-us', 'Contact Us', false],

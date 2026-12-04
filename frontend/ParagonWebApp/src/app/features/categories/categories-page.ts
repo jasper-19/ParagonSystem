@@ -1,312 +1,149 @@
-import { Component, signal, computed, effect, inject, DestroyRef, untracked } from '@angular/core';
+﻿import { Component, signal, computed, effect, inject, DestroyRef, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
-import { Subject, debounceTime } from 'rxjs';
+import { ActivatedRoute, Params, Router } from '@angular/router';
+import { Subject, Subscription, debounceTime } from 'rxjs';
 import { GetArticlesParams, ArticleSortOption } from '../../models/article-query.model';
 import { ArticleService } from '../../core/services/article.service';
 import { CategoriesHero } from './components/hero-section/categories-hero';
 import { CategoriesArticles } from './components/articles-section/categories-articles';
 
+const COLLAPSED_TOPIC_COUNT = 10;
+const PAGE_SIZE = 6;
+
 @Component({
   selector: 'app-categories-page',
   standalone: true,
-  imports: [
-    CommonModule,
-    CategoriesHero,
-    CategoriesArticles
-  ],
+  imports: [CommonModule, CategoriesHero, CategoriesArticles],
   templateUrl: './categories-page.html',
-  styleUrl: './categories-page.scss'
+  styleUrl: './categories-page.scss',
 })
 export class CategoriesPage {
-
-  private lastArticleChangeVersion = 0;
-
   private readonly articleService = inject(ArticleService);
   private readonly destroyRef = inject(DestroyRef);
-
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly searchChanges = new Subject<string | null>();
+  private request?: Subscription;
+  private pendingQueryParams?: Params;
 
-
-  private readonly reloadPending = signal(false);
-  // -----------------------------------------
-  // 🔎 FILTER STATE
-  // -----------------------------------------
-
-  readonly search = signal<string>('');
-  readonly searchQuery = signal<string>('');
+  readonly search = signal('');
+  readonly searchQuery = signal('');
   readonly selectedCategory = signal<string | undefined>(undefined);
   readonly sort = signal<ArticleSortOption>('latest');
-  readonly selectedTags = signal<string[]>([]);
+  readonly selectedTags = signal<string[]>([], {
+    equal: (previous, next) =>
+      previous.length === next.length && previous.every((tag, index) => tag === next[index]),
+  });
   readonly showAllTags = signal(false);
-  private readonly searchChanges = new Subject<string>();
+  readonly currentPage = signal(1);
+  readonly loading = signal(false);
+  readonly initialLoading = signal(true);
+  readonly loadError = signal<string | null>(null);
 
-  // -----------------------------------------
-  // 📂 AVAILABLE CATEGORIES (Observable → Signal)
-  // -----------------------------------------
-
-  readonly categoryFeed = this.articleService.categoryFeed;
-
-  readonly articles = this.articleService.categoryArticles;
-
-  readonly categories = computed(() =>
-    this.categoryFeed()?.categories ?? []
-  );
-
+  readonly categories = computed(() => this.articleService.categoryFeed()?.categories ?? []);
   readonly tags = computed(() =>
-    this.categoryFeed()?.tags ?? []
+    (this.articleService.categoryFeed()?.tags ?? []).filter(tag => tag.trim().length > 0)
   );
-
-  readonly hasMore = computed(() =>
-    this.categoryFeed()?.hasMore ?? true
+  readonly articles = computed(() =>
+    this.currentPage() === 1 ? [] : this.articleService.categoryArticles()
   );
-
-  readonly total = computed(() =>
-    this.articles().length
-  );
-
+  readonly hasMore = computed(() => this.articleService.categoryFeed()?.hasMore ?? true);
+  readonly total = computed(() => this.articles().length);
   readonly visibleTags = computed(() =>
-    this.showAllTags()
-      ? this.tags().filter(tag => tag.trim().length > 0)
-      : this.tags().filter(tag => tag.trim().length > 0).slice(0, 10)
+    this.showAllTags() ? this.tags() : this.tags().slice(0, COLLAPSED_TOPIC_COUNT)
   );
-
-  readonly hiddenTagCount = computed(() =>
-    Math.max(
-      0,
-      this.tags().filter(tag => tag.trim().length > 0).length - 10
-    )
-  );
-
+  readonly hiddenTagCount = computed(() => Math.max(0, this.tags().length - COLLAPSED_TOPIC_COUNT));
   readonly activeFilterCount = computed(() =>
     (this.search().trim() ? 1 : 0) +
     (this.selectedCategory() ? 1 : 0) +
     (this.sort() !== 'latest' ? 1 : 0) +
     this.selectedTags().length
   );
-
   readonly hasActiveFilters = computed(() => this.activeFilterCount() > 0);
-
-  // -----------------------------------------
-  // 📄 PAGINATION STATE
-  // -----------------------------------------
-
-  readonly currentPage = signal<number>(1);
-  readonly limit = 6;
-
-  readonly loading = signal<boolean>(false);
-  readonly loadError = signal<string | null>(null);
-
-  // -----------------------------------------
-  // 📰 ARTICLE STATE
-  // -----------------------------------------
-
-
-  // -----------------------------------------
-  // 🧠 COMPUTED FILTER OBJECT
-  // -----------------------------------------
-
-  //LOADING STATE
-  readonly initialLoading = signal<boolean>(true);
-
-  readonly loadingMore = signal<boolean>(false);
-
-  constructor() {
-    this.searchChanges
-      .pipe(
-        debounceTime(350),
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe(value => this.search.set(value.trim()));
-
-    this.route.queryParamMap
-      .pipe(
-        takeUntilDestroyed(this.destroyRef)
-      )
-      .subscribe(params => {
-        const category =
-          params.get('category');
-
-        this.selectedCategory.set(
-          category || undefined
-        );
-        const sort = params.get('sort');
-        this.sort.set(sort === 'oldest' || sort === 'mostViewed' ? sort : 'latest');
-      });
-
-    /*
-    * Reload when filters change.
-    */
-    effect(() => {
-      this.filters();
-
-      untracked(() => {
-        this.resetAndLoad(true);
-      });
-    });
-
-    /*
-    * Reload when an article is created, updated,
-    * published, archived, or deleted.
-    */
-    effect(() => {
-      const version =
-        this.articleService.articlesChanged();
-
-      if (
-        version === 0 ||
-        version === this.lastArticleChangeVersion
-      ) {
-        return;
-      }
-
-      this.lastArticleChangeVersion = version;
-
-      untracked(() => {
-        this.resetAndLoad(false);
-      });
-    });
-  }
 
   private readonly filters = computed(() => ({
     search: this.search(),
     category: this.selectedCategory(),
     sort: this.sort(),
-    tags: this.selectedTags()
+    tags: this.selectedTags(),
   }));
 
+  constructor() {
+    this.searchChanges.pipe(debounceTime(350), takeUntilDestroyed(this.destroyRef)).subscribe(value => {
+      const search = value?.trim();
+      const pendingSearch = this.pendingQueryParams?.['q'];
+      const targetSearch = pendingSearch === undefined ? this.search() : pendingSearch ?? '';
+      if (search !== undefined && search !== targetSearch) {
+        this.updateUrl({ q: search || null });
+      }
+    });
 
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const pendingSearch = this.pendingQueryParams?.['q'];
+      this.pendingQueryParams = undefined;
+      const search = params.get('q')?.trim() ?? '';
+      const isHistoryNavigation = this.router.currentNavigation?.()?.trigger === 'popstate';
+      const isOwnSearch = pendingSearch !== undefined && (pendingSearch ?? '') === search;
+      if (isHistoryNavigation || (search !== this.search() && !isOwnSearch)) {
+        this.searchChanges.next(null);
+        this.searchQuery.set(search);
+      }
+      this.search.set(search);
+      this.selectedCategory.set(params.get('category')?.trim() || undefined);
+      const sort = params.get('sort');
+      this.sort.set(sort === 'oldest' || sort === 'mostViewed' ? sort : 'latest');
+      this.selectedTags.set([...new Set(params.getAll('topic').filter(tag => tag.trim()))].sort());
+    });
 
-  // -----------------------------------------
-  // 🚀 LOAD ARTICLES
-  // -----------------------------------------
+    effect(() => {
+      this.filters();
+      this.articleService.articlesChanged();
+      untracked(() => {
+        this.request?.unsubscribe();
+        this.currentPage.set(1);
+        this.loading.set(false);
+        this.initialLoading.set(true);
+        this.loadArticles();
+      });
+    });
+
+    this.destroyRef.onDestroy(() => this.request?.unsubscribe());
+  }
 
   private loadArticles(): void {
-    const isFirstPage =
-      this.currentPage() === 1;
-
-    if (this.loading()) {
-      this.reloadPending.set(true);
-      return;
-    }
-
-    if (
-      !isFirstPage &&
-      !this.hasMore()
-    ) {
-      return;
-    }
+    const page = this.currentPage();
+    if (this.loading() || (page > 1 && !this.hasMore())) return;
 
     this.loading.set(true);
     this.loadError.set(null);
 
-    const params: GetArticlesParams = {
-      page: this.currentPage(),
-      limit: this.limit,
-      search: this.search(),
-      category: this.selectedCategory(),
-      sort: this.sort(),
-      tags: this.selectedTags(),
-    };
-
-    this.articleService.loadCategoryFeed(params).subscribe({
+    const params: GetArticlesParams = { ...this.filters(), page, limit: PAGE_SIZE };
+    this.request = this.articleService.loadCategoryFeed(params).subscribe({
       next: () => {
-        this.currentPage.update(
-          page => page + 1
-        );
-
+        this.currentPage.set(page + 1);
         this.loading.set(false);
-
-        if (this.initialLoading()) {
-          this.initialLoading.set(false);
-        } else {
-          this.loadingMore.set(false);
-        }
-
-        if (this.reloadPending()) {
-          this.reloadPending.set(false);
-          this.resetAndLoad(false);
-        }
+        this.initialLoading.set(false);
       },
-      error: err => {
-        console.error(
-          'Failed to load category feed',
-          err
-        );
-
+      error: () => {
         this.loading.set(false);
+        this.initialLoading.set(false);
         this.loadError.set('Articles could not be loaded. Check your connection and try again.');
-
-        if (this.initialLoading()) {
-          this.initialLoading.set(false);
-        } else {
-          this.loadingMore.set(false);
-        }
-
-        if (this.reloadPending()) {
-          this.reloadPending.set(false);
-          this.resetAndLoad(false);
-        }
       },
     });
   }
-
-  // -----------------------------------------
-  // 🔄 RESET PAGINATION
-  // -----------------------------------------
-
-  private resetAndLoad(
-    showPageLoader: boolean
-  ): void {
-    this.currentPage.set(1);
-
-    if (showPageLoader) {
-      this.initialLoading.set(true);
-    } else {
-      this.initialLoading.set(false);
-      this.loadingMore.set(false);
-    }
-
-    this.loadArticles();
-  }
-
-  // -----------------------------------------
-  // 📩 FILTER EVENTS
-  // -----------------------------------------
-
-  onFiltersChange(filters: {
-    search: string;
-    category?: string;
-    sort: ArticleSortOption;
-  }): void {
-
-    this.search.set(filters.search);
-    this.selectedCategory.set(filters.category);
-    this.sort.set(filters.sort);
-  }
-
-  // -----------------------------------------
-  // 📩 INFINITE SCROLL EVENT
-  // -----------------------------------------
 
   onLoadMore(): void {
     this.loadArticles();
   }
 
-  setSort(value: string): void {
-    if (value !== 'latest' && value !== 'oldest' && value !== 'mostViewed') return;
-    this.sort.set(value);
-    this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: { sort: value === 'latest' ? null : value },
-      queryParamsHandling: 'merge',
-    });
-  }
-
   retryLoad(): void {
     this.loadArticles();
+  }
+
+  setSort(value: string): void {
+    if (value !== 'latest' && value !== 'oldest' && value !== 'mostViewed') return;
+    this.updateUrl({ sort: value === 'latest' ? null : value });
   }
 
   onSearchInput(value: string): void {
@@ -315,13 +152,12 @@ export class CategoriesPage {
   }
 
   toggleTag(tag: string): void {
-    const current = this.selectedTags();
-
-    if (current.includes(tag)) {
-      this.selectedTags.set(current.filter(t => t !== tag));
-    } else {
-      this.selectedTags.set([...current, tag]);
-    }
+    const pendingTopics = this.pendingQueryParams?.['topic'];
+    const current: string[] = pendingTopics === undefined ? this.selectedTags() : pendingTopics ?? [];
+    const topics = current.includes(tag)
+      ? current.filter(topic => topic !== tag)
+      : [...current, tag].sort();
+    this.updateUrl({ topic: topics.length ? topics : null });
   }
 
   toggleTagVisibility(): void {
@@ -329,34 +165,33 @@ export class CategoriesPage {
   }
 
   setCategory(category?: string): void {
-    this.selectedCategory.set(category);
+    this.updateUrl({ category: category || null });
+  }
 
-    this.router.navigate([], {
-      relativeTo: this.route,
-      queryParams: {
-        category: category || null,
-      },
-      queryParamsHandling: 'merge',
-    });
+  clearTopics(): void {
+    this.updateUrl({ topic: null });
   }
 
   clearFilters(): void {
-    this.searchChanges.next('');
-    this.search.set('');
+    this.searchChanges.next(null);
     this.searchQuery.set('');
-    this.sort.set('latest');
-    this.selectedCategory.set(undefined);
-    this.selectedTags.set([]);
     this.showAllTags.set(false);
+    this.updateUrl({ category: null, sort: null, q: null, topic: null });
+  }
 
-    this.router.navigate([], {
+  private updateUrl(queryParams: Params): void {
+    const pending = { ...this.pendingQueryParams, ...queryParams };
+    this.pendingQueryParams = pending;
+    const settle = () => {
+      if (this.pendingQueryParams === pending) this.pendingQueryParams = undefined;
+    };
+    void this.router.navigate([], {
       relativeTo: this.route,
-      queryParams: {
-        category: null,
-        sort: null,
-      },
+      queryParams: pending,
       queryParamsHandling: 'merge',
-    });
+      preserveFragment: true,
+      scroll: 'manual',
+    }).then(settle, settle);
   }
 
   formatTag(tag: string): string {

@@ -1,4 +1,4 @@
-<div class="top-stories-page">
+<div class="top-articles-page">
   <app-categories-hero [title]="selectedCategory() ?? 'Top Articles'" subtitle="Explore timely reporting, thoughtful perspectives, and articles from across the community." />
   <main id="main-content">
     <section class="filters-shell" aria-labelledby="story-filters-title">
@@ -11,7 +11,7 @@
           <div class="primary-controls">
             <label class="control"><span>Search articles</span><span class="control__field">
               <svg class="control__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
-              <input #searchInput type="search" inputmode="search" autocomplete="off" placeholder="Search by title, topic, or author" [value]="searchQuery()" (input)="onSearchInput(searchInput.value)" />
+              <input #searchInput type="search" inputmode="search" autocomplete="off" placeholder="Search by title, excerpt, or author" [value]="searchQuery()" (input)="onSearchInput(searchInput.value)" />
             </span></label>
             <label class="control"><span>Sort by</span><span class="control__field">
               <select #sortSelect [value]="sort()" (change)="setSort(sortSelect.value)"><option value="latest">Newest first</option><option value="oldest">Oldest first</option><option value="mostViewed">Most viewed</option></select>
@@ -24,18 +24,31 @@
               <button *ngFor="let category of categories()" type="button" class="filter-chip filter-chip--category" [attr.aria-pressed]="selectedCategory() === category" (click)="setCategory(category)">{{ category }}</button>
             </div>
           </fieldset>
-          <fieldset *ngIf="tags().length > 0" class="filter-group"><legend>Refine by topic</legend>
-            <div class="filter-options">
-              <button *ngFor="let tag of visibleTags()" type="button" class="filter-chip filter-chip--tag" [attr.aria-pressed]="selectedTags().includes(tag)" (click)="toggleTag(tag)">{{ formatTag(tag) }}</button>
-              <button *ngIf="hiddenTagCount() > 0" type="button" class="tags-toggle" [attr.aria-expanded]="showAllTags()" (click)="toggleTagVisibility()">{{ showAllTags() ? 'Show fewer' : 'Show ' + hiddenTagCount() + ' more' }}</button>
+          <fieldset *ngIf="tags().length > 0" class="filter-group" aria-describedby="topic-filter-hint"><legend>Browse by topic</legend>
+            <p id="topic-filter-hint" class="filter-hint">Articles can match any selected topic.</p>
+            <div class="filter-options" id="topic-filter-options">
+              @for (tag of visibleTags(); track tag) {
+                <button type="button" class="filter-chip filter-chip--tag" [attr.aria-pressed]="selectedTags().includes(tag)" (click)="toggleTag(tag)">{{ formatTag(tag) }}</button>
+              }
+              <button *ngIf="hiddenTagCount() > 0" type="button" class="tags-toggle" aria-controls="topic-filter-options" [attr.aria-expanded]="showAllTags()" (click)="toggleTagVisibility()">{{ showAllTags() ? 'Show fewer' : 'Show ' + hiddenTagCount() + ' more' }}</button>
             </div>
           </fieldset>
         </div>
       </div>
     </section>
     <section class="stories-shell" aria-labelledby="stories-heading">
-      <header class="stories-heading"><h2 id="stories-heading">{{ selectedCategory() ? selectedCategory() + ' articles' : 'Top articles' }}</h2><p role="status">{{ total() }} {{ total() === 1 ? 'article' : 'articles' }} loaded</p></header>
-      <app-categories-articles [articles]="articles()" [loading]="loading()" [initialLoading]="initialLoading()" [hasMore]="hasMore()" [errorMessage]="loadError()" (retry)="retryLoad()" (loadMore)="onLoadMore()" />
+      <header class="stories-heading"><h2 #resultsHeading id="stories-heading" tabindex="-1">{{ selectedCategory() ? selectedCategory() + ' articles' : 'Top articles' }}</h2><p role="status">{{ initialLoading() ? 'Updating articles…' : loadError() && total() === 0 ? '' : total() + (total() === 1 ? ' article loaded' : ' articles loaded') }}</p></header>
+      @if (selectedTags().length) {
+        <div class="selected-topics">
+          <span id="selected-topics-label">Selected topics</span>
+          <ul class="filter-options" aria-labelledby="selected-topics-label" role="list">
+            @for (tag of selectedTags(); track tag) {
+              <li><button type="button" class="filter-chip selected-topic" [attr.aria-label]="'Remove topic: ' + formatTag(tag)" (click)="resultsHeading.focus(); toggleTag(tag)">{{ formatTag(tag) }} <span aria-hidden="true">&times;</span></button></li>
+            }
+          </ul>
+        </div>
+      }
+      <app-categories-articles [articles]="articles()" [loading]="loading()" [initialLoading]="initialLoading()" [hasMore]="hasMore()" [errorMessage]="loadError()" [canClearTopics]="selectedTags().length > 0" (clearTopics)="resultsHeading.focus(); clearTopics()" (retry)="retryLoad()" (loadMore)="onLoadMore()" />
     </section>
   </main>
 </div>

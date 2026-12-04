@@ -12,6 +12,8 @@ import { SearchFeed } from '../../models/search-feed.model';
 import { API_ENDPOINTS } from '../config/api.config';
 import { SocketService } from './socket.service';
 
+const CATEGORY_FEED_CACHE_LIMIT = 32;
+
 // API representation where date fields may be strings (or Date objects)
 type ApiArticle = Omit<Article, 'createdAt' | 'publishedAt' | 'modifiedAt'> & {
   modifiedAt?: string | Date | null;
@@ -402,7 +404,7 @@ private normalizeAdminArticleDetail(
       search: params.search ?? '',
       category: params.category ?? '',
       sort: params.sort ?? 'latest',
-      tags: params.tags ?? [],
+      tags: [...new Set(params.tags ?? [])].sort(),
     });
   }
 
@@ -938,12 +940,20 @@ refreshHomepageFeed(): void {
     const key = this.buildCategoryFeedCacheKey(params);
     const cached = this.categoryFeedCache.get(key);
 
-    if (cached) return cached;
+    if (cached) {
+      this.categoryFeedCache.delete(key);
+      this.categoryFeedCache.set(key, cached);
+      return cached;
+    }
 
     const request = this.fetchCategoryFeed(params).pipe(
-      shareReplay(1)
+      shareReplay({ bufferSize: 1, refCount: true })
     );
 
+    if (this.categoryFeedCache.size >= CATEGORY_FEED_CACHE_LIMIT) {
+      const oldest = this.categoryFeedCache.keys().next();
+      if (!oldest.done) this.categoryFeedCache.delete(oldest.value);
+    }
     this.categoryFeedCache.set(key, request);
 
     return request;

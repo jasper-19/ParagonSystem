@@ -2,7 +2,7 @@
   <div class="pub-container">
     <div class="pub-section-heading">
       <h2 id="more-stories-heading">More articles</h2>
-      <a routerLink="/top-stories" class="pub-section-link">Browse the archive <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6" /></svg></a>
+      <a routerLink="/top-articles" class="pub-section-link">Browse the archive <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6" /></svg></a>
     </div>
     <div *ngIf="articles.length; else moreStoriesEmpty" class="pub-archive-list">
       <article *ngFor="let story of articles; trackBy: trackByArticle" class="pub-archive-story">

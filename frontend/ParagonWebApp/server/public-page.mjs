@@ -1,6 +1,6 @@
 import { API_BASE, SITE_ORIGIN, SLUG, configuredUrl, publicJson, errorResponse } from './seo-http.mjs';
 
-const publicPaths = new Set(['/', '/top-stories', '/special-issues', '/editorial-board', '/join',
+const publicPaths = new Set(['/', '/top-articles', '/special-issues', '/editorial-board', '/join',
   '/our-story', '/contact-us', '/ethics-policy', '/privacy-policy', '/terms-of-service']);
 // These pages are usable previews; indexing waits for editorial approval of their wording.
 const draftPolicyPaths = new Set(['/ethics-policy', '/privacy-policy', '/terms-of-service']);
@@ -15,6 +15,8 @@ export function createPublicPageHandler({ render, fetcher = fetch, siteOrigin = 
       const api = configuredUrl(apiBase);
       const incoming = new URL(request.url);
       const path = incoming.pathname.replace(/\/$/, '') || '/';
+      if (path === '/top-stories') return new Response(null, { status: 308,
+        headers: { Location: `${origin}/top-articles${incoming.search}`, 'Cache-Control': 'no-store' } });
       const article = path.match(/^\/article\/([^/]+)$/);
       const issue = path.match(/^\/special-issues\/([^/]+)$/);
       if (!publicPaths.has(path) && !article && !issue) return errorResponse(404, head);

@@ -19,10 +19,10 @@ describe('Public navigation loader ownership', () => {
     ] });
     TestBed.runInInjectionContext(() => new PublicLayout());
     expect(show).toHaveBeenCalledTimes(1);
-    events.next(new NavigationStart(2, '/top-stories'));
+    events.next(new NavigationStart(2, '/top-articles'));
     events.next(new NavigationCancel(1, '/', 'Superseded', NavigationCancellationCode.SupersededByNewNavigation));
     expect(hide).toHaveBeenLastCalledWith(1);
-    events.next(new NavigationEnd(2, '/top-stories', '/top-stories'));
+    events.next(new NavigationEnd(2, '/top-articles', '/top-articles'));
     expect(hide).toHaveBeenLastCalledWith(2);
     events.next(new NavigationStart(3, '/admin'));
     TestBed.resetTestingModule();

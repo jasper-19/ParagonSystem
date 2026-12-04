@@ -47,7 +47,7 @@ describe('Article reading states', () => {
     expect(host.textContent).toContain('Photo Contributor');
     expect(host.textContent).toContain('42 views');
     expect(host.querySelector('.article-cover')).toBeNull();
-    expect(host.querySelector('a[href="/top-stories?category=News"]')).not.toBeNull();
+    expect(host.querySelector('a[href="/top-articles?category=News"]')).not.toBeNull();
     expect(document.querySelector('meta[property="og:image"]')?.getAttribute('content')).toContain('/assets/paragon-social-preview.jpg');
   });
 
@@ -75,7 +75,7 @@ describe('Article reading states', () => {
     expect(fixture.nativeElement.querySelector('app-page-loader')).toBeNull();
     fixture.nativeElement.querySelector('app-error-page button').click();
     expect(load).toHaveBeenLastCalledWith('reading-example');
-    expect(fixture.nativeElement.querySelector('app-error-page a[href="/top-stories"]')?.getAttribute('href')).toBe('/top-stories');
+    expect(fixture.nativeElement.querySelector('app-error-page a[href="/top-articles"]')?.getAttribute('href')).toBe('/top-articles');
   });
 
   it('uses the public fallback when the article image has an unsafe URL scheme', async () => {

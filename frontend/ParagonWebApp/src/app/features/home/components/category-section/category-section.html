@@ -4,7 +4,7 @@
     <section *ngFor="let block of visibleSections" [attr.aria-labelledby]="'category-' + block.category" class="pub-category-column">
       <div class="pub-category-heading">
         <h3 [id]="'category-' + block.category">{{ block.title }}</h3>
-        <a routerLink="/top-stories" [queryParams]="{ category: block.category }" class="pub-section-link" [attr.aria-label]="'View all ' + block.title + ' stories'">View all <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6" /></svg></a>
+        <a routerLink="/top-articles" [queryParams]="{ category: block.category }" class="pub-section-link" [attr.aria-label]="'View all ' + block.title + ' stories'">View all <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6" /></svg></a>
       </div>
       <article class="pub-category-lead">
         <a [routerLink]="['/article', block.articles[0].slug]">

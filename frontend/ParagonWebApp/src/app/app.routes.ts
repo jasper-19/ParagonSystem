@@ -1,4 +1,5 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
 
 import { Home } from './features/home/home';
 import { ArticlePage } from './features/articles/article'; // ✅ FIXED
@@ -43,10 +44,16 @@ export const routes: Routes = [
       { path: 'article/:slug', component: ArticlePage, data: { breadcrumb: 'Article' } },
 
       {
-        path: 'top-stories',
+        path: 'top-articles',
         loadComponent: () =>
           import('./features/categories/categories-page').then(m => m.CategoriesPage),
-        data: { breadcrumb: 'Top Stories' }
+        data: { breadcrumb: 'Top Articles' }
+      },
+      {
+        path: 'top-stories',
+        pathMatch: 'full',
+        redirectTo: ({ queryParams, fragment }) =>
+          inject(Router).createUrlTree(['/top-articles'], { queryParams, fragment: fragment ?? undefined }),
       },
 
        {

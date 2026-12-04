@@ -151,7 +151,7 @@ describe('Public information pages', () => {
 
   it('connects the publication story to reading, the board, and recruitment', () => {
     const element: HTMLElement = render('our-story').nativeElement;
-    for (const destination of ['/top-stories', '/editorial-board', '/join']) {
+    for (const destination of ['/top-articles', '/editorial-board', '/join']) {
       expect(element.querySelector(`a[href="${destination}"]`)).not.toBeNull();
     }
   });

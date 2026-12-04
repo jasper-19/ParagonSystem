@@ -16,7 +16,7 @@ const DESCRIPTION = 'Campus news, stories and student publications from Paragon 
 const FALLBACK_IMAGE = '/assets/paragon-social-preview.jpg';
 const PAGES: Record<string, { title: string; description: string; noindex?: boolean }> = {
   '/': { title: SITE_NAME, description: DESCRIPTION },
-  '/top-stories': { title: 'Latest stories', description: 'Read the latest campus news, features, editorials, sports and literary works from CSU Gonzaga.' },
+  '/top-articles': { title: 'Top Articles', description: 'Read the latest campus news, features, editorials, sports and literary works from CSU Gonzaga.' },
   '/special-issues': { title: 'Special issues', description: 'Explore Paragon tabloids, newsletters and literary folios from Cagayan State University Gonzaga.' },
   '/editorial-board': { title: 'Editorial board', description: 'Meet the student journalists and editorial board behind Paragon at CSU Gonzaga.' },
   '/join': { title: 'Join Paragon', description: 'Discover opportunities to join the Paragon student publication at Cagayan State University Gonzaga.' },
