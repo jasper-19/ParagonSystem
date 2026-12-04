@@ -1,17 +1,17 @@
 <div class="top-articles-page">
   <app-categories-hero [title]="selectedCategory() ?? 'Top Articles'" subtitle="Explore timely reporting, thoughtful perspectives, and articles from across the community." />
-  <main id="main-content">
+  <main id="main-content" class="archive-layout">
     <section class="filters-shell" aria-labelledby="story-filters-title">
       <div class="filter-panel">
         <header class="filter-panel__header">
-          <h2 id="story-filters-title">Find the articles that matter to you</h2>
+          <h2 id="story-filters-title">Filters</h2>
           <button type="button" class="clear-button" [disabled]="!hasActiveFilters() && !searchQuery().trim()" (click)="clearFilters()">Clear filters <span *ngIf="activeFilterCount() > 0">({{ activeFilterCount() }})</span></button>
         </header>
         <div class="filter-panel__body">
           <div class="primary-controls">
             <label class="control"><span>Search articles</span><span class="control__field">
               <svg class="control__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
-              <input #searchInput type="search" inputmode="search" autocomplete="off" placeholder="Search by title, excerpt, or author" [value]="searchQuery()" (input)="onSearchInput(searchInput.value)" />
+              <input #searchInput type="search" inputmode="search" autocomplete="off" placeholder="Title, excerpt, or author" [value]="searchQuery()" (input)="onSearchInput(searchInput.value)" />
             </span></label>
             <label class="control"><span>Sort by</span><span class="control__field">
               <select #sortSelect [value]="sort()" (change)="setSort(sortSelect.value)"><option value="latest">Newest first</option><option value="oldest">Oldest first</option><option value="mostViewed">Most viewed</option></select>

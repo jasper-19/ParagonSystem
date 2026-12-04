@@ -1,7 +1,7 @@
 :host { display: block; }
-.hero { color: var(--stories-ink); text-align: center; }
-.hero__inner { width: min(100% - 3rem, 1200px); margin-inline: auto; padding-block: clamp(1.75rem, 3.5vw, 3rem); border-bottom: 1px solid var(--stories-rule); }
+.hero { color: white; background: var(--stories-ink); }
+.hero__inner { width: min(100% - 3rem, 1200px); margin-inline: auto; padding-block: clamp(1.5rem, 3vw, 2.5rem); }
 h1 { font: 700 clamp(2.25rem, 4vw, 3.5rem)/1.1 var(--font-serif); letter-spacing: -.025em; overflow-wrap: anywhere; }
-p { margin: .75rem auto 0; max-width: 65ch; font-size: .9375rem; line-height: 1.75; color: var(--stories-muted); text-wrap: pretty; }
+p { margin: .625rem 0 0; max-width: 65ch; font-size: .9375rem; line-height: 1.65; color: #dedeee; text-wrap: pretty; }
 ::selection { background: #f4b400; color: #000035; }
 @media (max-width: 767px) { .hero__inner { width: calc(100% - 2rem); } p { font-size: .875rem; } }
