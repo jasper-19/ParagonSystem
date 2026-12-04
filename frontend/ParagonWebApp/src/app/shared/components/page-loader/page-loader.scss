@@ -134,3 +134,33 @@
   .public-skeleton--reader { max-width:180px; }
 }
 @media(prefers-reduced-motion:reduce) { .spinner::before,.spinner::after,.skeleton { animation:none; } }
+
+:host(.archive-loader) .skeleton-grid {
+  grid-template-columns: repeat(var(--stories-columns), minmax(0, 1fr));
+  gap: var(--stories-gap);
+}
+
+:host(.archive-loader) .skeleton-story {
+  padding: clamp(1rem, 2vw, 1.5rem);
+  border: 1px solid var(--stories-rule);
+  border-radius: var(--stories-radius);
+  background: white;
+}
+
+:host(.archive-loader) .skeleton-story:first-child {
+  grid-column: 1 / -1;
+  padding: clamp(1rem, 2.6vw, 2rem);
+}
+
+:host(.archive-loader) .skeleton-story:first-child .skeleton-image { aspect-ratio: 16 / 10; }
+
+@media (min-width: 960px) {
+  :host(.archive-loader) .skeleton-story:first-child {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    grid-template-rows: 1fr repeat(2, auto) 1fr;
+    column-gap: clamp(1.5rem, 3vw, 2.75rem);
+  }
+
+  :host(.archive-loader) .skeleton-story:first-child .skeleton-image { grid-area: 1 / 2 / span 4; }
+  :host(.archive-loader) .skeleton-story:first-child > :not(.skeleton-image) { grid-column: 1; align-self: center; }
+}
