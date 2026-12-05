@@ -3,11 +3,7 @@
   <main id="main-content" class="archive-layout">
     <section class="filters-shell" aria-labelledby="story-filters-title">
       <div class="filter-panel">
-        <header class="filter-panel__header">
-          <h2 id="story-filters-title">Filters</h2>
-          <button type="button" class="clear-button" [disabled]="!hasActiveFilters() && !searchQuery().trim()" (click)="clearFilters()">Clear filters <span *ngIf="activeFilterCount() > 0">({{ activeFilterCount() }})</span></button>
-        </header>
-        <div class="filter-panel__body">
+        <h2 id="story-filters-title" class="sr-only">Article search and filters</h2>
           <div class="primary-controls">
             <label class="control"><span>Search articles</span><span class="control__field">
               <svg class="control__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
@@ -17,6 +13,7 @@
               <select #sortSelect [value]="sort()" (change)="setSort(sortSelect.value)"><option value="latest">Newest first</option><option value="oldest">Oldest first</option><option value="mostViewed">Most viewed</option></select>
               <svg class="control__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
             </span></label>
+            <button type="button" class="clear-button" [disabled]="!hasActiveFilters() && !searchQuery().trim()" (click)="clearFilters()">Clear filters <span *ngIf="activeFilterCount() > 0">({{ activeFilterCount() }})</span></button>
           </div>
           <fieldset class="filter-group"><legend>Browse by category</legend>
             <div class="filter-options filter-options--categories">
@@ -33,7 +30,6 @@
               <button *ngIf="hiddenTagCount() > 0" type="button" class="tags-toggle" aria-controls="topic-filter-options" [attr.aria-expanded]="showAllTags()" (click)="toggleTagVisibility()">{{ showAllTags() ? 'Show fewer' : 'Show ' + hiddenTagCount() + ' more' }}</button>
             </div>
           </fieldset>
-        </div>
       </div>
     </section>
     <section class="stories-shell" aria-labelledby="stories-heading">
