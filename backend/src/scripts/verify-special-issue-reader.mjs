@@ -1,6 +1,7 @@
 // Runs the production Angular reader in isolated Chrome with local fixtures.
 // All non-local requests are intercepted; no production API is contacted.
 // Run: node --import tsx src/scripts/verify-special-issue-reader.mjs --build=... --pdf=...
+// To check pixel output on specific pages under the Vercel policy, add --visible-pages=10,14 --production-policy.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -25,18 +26,65 @@ async function waitFor(operation, timeoutMs = 60_000) {
   throw new Error(`Browser condition timed out${lastError ? `: ${lastError.message}` : ''}`);
 }
 
+async function verifyVisiblePages(evaluate, pages, viewport) {
+  const maximum = await evaluate(`Number(document.querySelector('[aria-label="Go to page"]').max)`);
+  for (const page of pages) {
+    assert.ok(page <= maximum, `Page ${page} is outside the fixture's ${maximum} pages`);
+    await evaluate(`(() => {
+      const input = document.querySelector('[aria-label="Go to page"]');
+      input.value = '${page}';
+      input.dispatchEvent(new Event('change'));
+    })()`);
+    let result;
+    try {
+      result = await waitFor(() => evaluate(`(() => {
+        const error = document.querySelector('.reader__state[role="alert"]');
+        if (error) return { error: error.innerText };
+        const img = document.querySelector('.reader__book img[data-page="${page}"]');
+        if (!img?.complete || !img.naturalWidth || !img.checkVisibility({ visibilityProperty: true })) return;
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 128;
+        const context = canvas.getContext('2d');
+        context.drawImage(img, 0, 0, 128, 128);
+        const { data } = context.getImageData(0, 0, 128, 128);
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i] < 245 || data[i + 1] < 245 || data[i + 2] < 245) return { painted: true };
+        }
+        return { painted: false };
+      })()`), 30_000);
+    } catch (error) {
+      throw new Error(`${viewport} page ${page}: page image never became visible`, { cause: error });
+    }
+    assert.ok(result.painted, `${viewport} page ${page}: ${result.error ?? 'page rendered white'}`);
+  }
+  console.info(`${viewport}: found visible content on ${pages.length} PDF pages`);
+}
+
 async function main() {
   const build = path.resolve(argument('build', '../frontend/ParagonWebApp/node_modules/.cache/pdf-production-build/browser'));
   const pdf = path.resolve(argument('pdf', '../frontend/ParagonWebApp/src/assets/pdfs/wanderlust.pdf'));
   const output = path.resolve(argument('output', 'node_modules/.cache/pdf-browser-verification'));
   const chrome = argument('chrome', 'C:/Program Files/Google/Chrome/Application/chrome.exe');
   const baseline = process.argv.includes('--baseline');
+  const visiblePages = argument('visible-pages', '').split(',').filter(Boolean).map(Number);
+  assert.ok(visiblePages.every(page => Number.isSafeInteger(page) && page >= 1), '--visible-pages must contain positive page numbers');
   const fixtureRoot = await mkdtemp(path.join(os.tmpdir(), 'paragon-reader-fixture-'));
   await mkdir(path.join(fixtureRoot, 'special-issues', '1234'), { recursive: true });
   await copyFile(pdf, path.join(fixtureRoot, 'special-issues', '1234', '1234.pdf'));
   await mkdir(output, { recursive: true });
   const pdfRequests = [];
   const app = express();
+  if (process.argv.includes('--production-policy')) {
+    const config = JSON.parse(await readFile(new URL('../../../frontend/ParagonWebApp/vercel.json', import.meta.url), 'utf8'));
+    const policies = config.routes.filter(route => route.headers?.['Content-Security-Policy']);
+    assert.ok(policies.length, 'Vercel Content-Security-Policy missing');
+    app.use((req, res, next) => {
+      for (const { src, headers } of policies) {
+        if (new RegExp(src).test(req.path)) res.set('Content-Security-Policy', headers['Content-Security-Policy']);
+      }
+      next();
+    });
+  }
   app.use('/uploads', (req, res, next) => {
     const record = { range: req.headers.range ?? null, writtenBytes: 0, status: null };
     pdfRequests.push(record);
@@ -139,6 +187,15 @@ async function main() {
           `${viewport.name}: accessible text heading missing`);
         assert.ok(nodes.some(node => !node.ignored && node.role?.value === 'StaticText' &&
           node.name?.value?.replace(/\s+/g, ' ').includes(prefix)), `${viewport.name}: publication text absent from accessibility tree`);
+      }
+      if (visiblePages.length) {
+        if (!baseline) {
+          await evaluate(`document.querySelector('.reader__view-control button').click()`);
+          await waitFor(() => evaluate(`!!document.querySelector('.reader__book img[data-page="2"]')?.naturalWidth`));
+        }
+        await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+        await verifyVisiblePages(evaluate, visiblePages, viewport.name);
+        await send('Emulation.setEmulatedMedia', { features: [] });
       }
       const metrics = await send('Performance.getMetrics');
       await evaluate(`document.querySelector('.reader__back').click()`);

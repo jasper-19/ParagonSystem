@@ -137,6 +137,8 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
             // Load PDF document
             const loadingTask = this.loadingTask = pdfjsLib.getDocument({
               url: this.issue.pdfUrl,
+              // PDF image codecs such as JBIG2 are loaded separately from the worker.
+              wasmUrl: new URL('/assets/pdfjs/wasm/', window.location.origin).href,
               // PDF.js 5.7 requires disabling streaming for disableAutoFetch to work.
               // Range-capable stores fetch only needed chunks; others fall back to a full request.
               disableRange: false,
