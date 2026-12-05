@@ -19,11 +19,60 @@ app-public-layout {
 
 app-admin-layout,
 app-admin-login {
-  --admin-hover-motion: 160ms cubic-bezier(.2, .75, .25, 1);
+  --admin-motion-ease: cubic-bezier(.2, .75, .25, 1);
+  --admin-hover-motion: 140ms var(--admin-motion-ease);
+  --admin-row-motion: 70ms var(--admin-motion-ease);
+  --admin-panel-motion: 220ms var(--admin-motion-ease);
   --admin-hover-control: #eeeff8;
   --admin-hover-edge: #999bb8;
   --admin-hover-row: #faf7ee;
   --admin-hover-primary: #232359;
+}
+
+@layer base {
+  :where(app-admin-layout, app-admin-login) :where(button, a[href], [role="button"], [role="tab"], summary) {
+    transition:
+      background-color var(--admin-hover-motion),
+      border-color var(--admin-hover-motion),
+      color var(--admin-hover-motion);
+  }
+
+  :where(app-admin-layout, app-admin-login) :where(button, a[href], [role="button"], [role="tab"], summary):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+  }
+
+  /* Press feedback works with touch and leaves the hit area in place. */
+  :where(app-admin-layout, app-admin-login) :where(button, summary):active:where(:not(:disabled, [aria-disabled="true"], [aria-busy="true"])) {
+    filter: brightness(.92);
+  }
+
+  :where(app-admin-layout) :where(tbody tr:has(a[href], button:enabled, [tabindex="0"])) {
+    transition: background-color var(--admin-row-motion);
+  }
+
+  :where(app-admin-layout) :where(tbody tr:not([aria-selected="true"])):is(:focus-visible, :has(:focus-visible)) {
+    background-color: var(--admin-hover-row);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :where(app-admin-layout, app-admin-login) :where(button, summary):hover:where(:not(:disabled, [aria-disabled="true"], [aria-pressed="true"], [aria-expanded="true"], [aria-busy="true"])) {
+      background-color: color-mix(in srgb, currentColor 7%, transparent);
+    }
+
+    :where(app-admin-layout) :where(tbody tr:has(a[href], button:enabled, [tabindex="0"]):not([aria-selected="true"])):hover {
+      background-color: var(--admin-hover-row);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  app-admin-layout,
+  app-admin-login {
+    --admin-hover-motion: 0ms;
+    --admin-row-motion: 0ms;
+    --admin-panel-motion: 0ms;
+  }
 }
 
 html,

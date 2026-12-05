@@ -14,6 +14,17 @@
 // Raise only the open notifications above fixed dashboard actions, preserving
 // the existing stacking order for page dialogs when notifications are closed.
 :host:has(.notification-panel) { z-index: 80; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .notification-panel {
+    animation: notification-panel-in 150ms var(--admin-motion-ease);
+  }
+}
+
+@keyframes notification-panel-in {
+  from { opacity: .75; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 .admin-header { position: relative; z-index: 50; background: white; border-bottom: 1px solid var(--header-line); }
 .admin-header ::selection { background: #f4b400; color: #000035; }
 .admin-header button { font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }

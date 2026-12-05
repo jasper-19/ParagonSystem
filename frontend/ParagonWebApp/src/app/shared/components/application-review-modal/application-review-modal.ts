@@ -77,7 +77,7 @@ export class ApplicationReviewModal implements OnChanges, OnDestroy, AfterViewIn
   private closeAnimationTimer?:
     ReturnType<typeof setTimeout>;
 
-  private readonly closeAnimationDuration = 180;
+  protected readonly closeAnimationDuration = 160;
 
   readonly emailCopied = signal(false);
 

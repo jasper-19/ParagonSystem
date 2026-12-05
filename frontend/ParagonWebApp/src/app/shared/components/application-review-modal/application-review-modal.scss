@@ -147,3 +147,33 @@
 @media (max-width: 639px) {
   .application-review input, .application-review textarea { font-size: 16px; }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .application-review-overlay {
+    animation: review-backdrop-in var(--admin-panel-motion, 220ms ease-out);
+    transition: opacity var(--review-close-duration) ease-in;
+  }
+
+  .application-review {
+    animation: review-dialog-in var(--admin-panel-motion, 220ms ease-out);
+    transition: transform var(--review-close-duration) ease-in;
+  }
+
+  .application-review-overlay--closing {
+    animation: none;
+  }
+
+  .application-review-overlay--closing .application-review {
+    animation: none;
+    transform: translateY(8px);
+  }
+}
+
+.application-review-overlay--closing { opacity: 0; }
+
+@keyframes review-backdrop-in {
+  from { opacity: 0; }
+}
+
+@keyframes review-dialog-in {
+  from { transform: translateY(8px); }
+}

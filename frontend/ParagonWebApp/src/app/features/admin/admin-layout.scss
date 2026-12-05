@@ -2,3 +2,17 @@
   position: relative;
   min-height: 240px;
 }
+
+.admin-workspace {
+  transition: margin-left var(--admin-panel-motion);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .admin-sidebar-backdrop {
+    animation: sidebar-backdrop-in var(--admin-panel-motion);
+  }
+}
+
+@keyframes sidebar-backdrop-in {
+  from { opacity: 0; }
+}

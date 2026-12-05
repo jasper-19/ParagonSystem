@@ -16,7 +16,7 @@
   color: #c4c4d2;
   transform: translateX(-100%);
   visibility: hidden;
-  transition: width 220ms ease-out, transform 220ms ease-out, visibility 220ms;
+  transition: width var(--admin-panel-motion), transform var(--admin-panel-motion), visibility var(--admin-panel-motion);
   &.is-expanded { transform: translateX(0); visibility: visible; }
   ::selection { background: var(--sidebar-gold); color: var(--sidebar-ink); }
   :is(a, button):focus-visible { outline: 2px solid var(--sidebar-gold); outline-offset: -2px; }

@@ -4,14 +4,9 @@
   class="paragon-modal-backdrop application-review-overlay fixed inset-0 z-9999
        flex items-end justify-center
        bg-slate-950/70 backdrop-blur-sm
-       animate-in fade-in
-       transition-opacity duration-200
-       ease-out
-       motion-reduce:animate-none
-       motion-reduce:transition-none
        sm:items-center sm:p-4"
-  [class.opacity-0]="isClosing()"
-  [class.opacity-100]="!isClosing()"
+  [style.--review-close-duration]="closeAnimationDuration + 'ms'"
+  [class.application-review-overlay--closing]="isClosing()"
   (click)="requestClose()"
 >
   <section
@@ -26,16 +21,7 @@
            shadow-2xl
            rounded-t-3xl
            sm:max-h-[calc(100dvh-2rem)]
-           sm:rounded-3xl
-           animate-in fade-in slide-in-from-bottom-4
-          duration-200 ease-out
-          transition-[opacity,transform]
-          motion-reduce:animate-none
-          motion-reduce:transition-none"
-    [class.translate-y-4]="isClosing()"
-    [class.opacity-0]="isClosing()"
-    [class.translate-y-0]="!isClosing()"
-    [class.opacity-100]="!isClosing()"
+           sm:rounded-3xl"
     (click)="$event.stopPropagation()"
     (keydown)="onDialogKeydown($event)"
   >

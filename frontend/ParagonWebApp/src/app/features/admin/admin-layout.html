@@ -6,16 +6,16 @@
 <div
   *ngIf="isMobileView && isSidebarOpen"
   (click)="closeSidebarOnMobile()"
-  class="fixed inset-0 bg-black/50 z-50 md:hidden transition-opacity duration-300"
+  class="admin-sidebar-backdrop fixed inset-0 bg-black/50 z-50 md:hidden"
 ></div>
 
 <main
-  class="min-h-screen transition-all duration-300 flex flex-col"
+  class="admin-workspace min-h-screen flex flex-col"
   [ngClass]="{
     'ml-72': isSidebarOpen && !isMobileView,
     'ml-20': !isSidebarOpen && !isMobileView,
     'ml-0': isMobileView,
-    'blur-sm pointer-events-none': isMobileView && isSidebarOpen
+    'isolate pointer-events-none': isMobileView && isSidebarOpen
   }"
 >
 
