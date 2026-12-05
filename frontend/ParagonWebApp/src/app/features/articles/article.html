@@ -1,8 +1,10 @@
 <main id="main-content" class="article-page">
   <ng-container *ngIf="article$ | async as article; else loading">
     <article>
-      <app-article-meta [title]="article.title" [excerpt]="article.excerpt" [author]="article.author" [publishedAt]="article.publishedAt || undefined" [category]="article.category" [views]="article.views" [photoby]="article.photoby" [graphicby]="article.graphicby" [illusrationby]="article.illusrationby" [readingTime]="(readingTime$ | async) || undefined" />
-      <figure *ngIf="article.image" class="article-cover"><img [src]="imageVariant(article.image, 'large')" [alt]="article.title" fetchpriority="high" decoding="async" /></figure>
+      <div class="article-opening" [class.article-opening--illustrated]="article.image">
+        <app-article-meta [title]="article.title" [excerpt]="article.excerpt" [author]="article.author" [publishedAt]="article.publishedAt || undefined" [category]="article.category" [views]="article.views" [photoby]="article.photoby" [graphicby]="article.graphicby" [illusrationby]="article.illusrationby" [readingTime]="(readingTime$ | async) || undefined" />
+        <figure *ngIf="article.image" class="article-cover"><img [src]="imageVariant(article.image, 'large')" [alt]="article.title" fetchpriority="high" decoding="async" /></figure>
+      </div>
       <div class="article-reading-layout">
         <section aria-label="Article body" *ngIf="articleView$ | async as view" class="article-body">
           <app-article-section *ngFor="let section of view.sections; let isFirst = first" [section]="section" [isFirst]="isFirst" />
