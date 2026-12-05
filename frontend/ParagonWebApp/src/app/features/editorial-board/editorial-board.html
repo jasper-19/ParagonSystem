@@ -50,23 +50,28 @@
         <ng-template #emptySection><p class="board-empty-section">Members for this section have not been published.</p></ng-template>
       </section>
 
-      <section *ngIf="adviser().name.trim() || coAdviser().name.trim()" class="board-advisers" aria-label="Publication advisers">
+      <section *ngIf="adviser().name.trim() || coAdviser().name.trim()" class="board-section board-advisers" aria-labelledby="board-advisers-heading">
+        <header class="board-section-heading">
+          <h2 id="board-advisers-heading">Publication advisers</h2>
+        </header>
+        <div class="board-adviser-list">
         <article *ngIf="adviser().name.trim()" id="board-adviser" aria-labelledby="board-adviser-heading">
-          <h2 id="board-adviser-heading">Publication adviser</h2>
+          <h3 id="board-adviser-heading">Publication adviser</h3>
           <div class="board-adviser-person">
             <ng-container [ngTemplateOutlet]="portrait" [ngTemplateOutletContext]="{ $implicit: adviser() }"/>
-            <div><h3>{{ adviser().name }}</h3><p class="board-member-role">{{ adviser().position }}</p></div>
+            <p class="board-adviser-name">{{ adviser().name }}</p>
           </div>
           <p class="board-adviser-description">Provides institutional guidance and supports the publication’s standards, development, and editorial independence.</p>
         </article>
         <article *ngIf="coAdviser().name.trim()" id="board-co-adviser" aria-labelledby="board-co-adviser-heading">
-          <h2 id="board-co-adviser-heading">Publication co-adviser</h2>
+          <h3 id="board-co-adviser-heading">Publication co-adviser</h3>
           <div class="board-adviser-person">
             <ng-container [ngTemplateOutlet]="portrait" [ngTemplateOutletContext]="{ $implicit: coAdviser() }"/>
-            <div><h3>{{ coAdviser().name }}</h3><p class="board-member-role">{{ coAdviser().position }}</p></div>
+            <p class="board-adviser-name">{{ coAdviser().name }}</p>
           </div>
           <p class="board-adviser-description">Works alongside the publication adviser to guide and support the editorial board.</p>
         </article>
+        </div>
       </section>
     </ng-container>
   </div>
