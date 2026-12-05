@@ -25,14 +25,14 @@
 .reader svg { width: 20px; height: 20px; flex-shrink: 0; }
 .reader__body { padding-bottom: 2rem; }
 .reader__workspace { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: .75rem; background: var(--reader-ink); }
-.reader__view-control { display: flex; justify-content: flex-end; }
+.reader__view-control { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
 .reader__view-control button[aria-pressed='true'] { border-color: var(--reader-honey); color: var(--reader-honey); }
 .reader__stage { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: min(68svh, 760px); min-height: 320px; padding: 1.5rem; border: 1px solid var(--reader-rule); border-radius: var(--reader-radius); overflow: hidden; background: var(--reader-stage); touch-action: pan-y; }
 .reader__book-wrap { position: relative; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-width: 0; }
 .reader__book { width: 100%; height: 100%; flex-shrink: 0; }
 .reader__book--preparing, .reader__book--turn-requested { pointer-events: none; }
 .reader__body:has(.reader__book--preparing) .reader__gesture-hint { display: none; }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+@media (hover: hover) {
   .reader__stage:not(.reader__stage--zoomed) .reader__book:not(.reader__book--preparing, .reader__book--turn-requested) {
     cursor: grab;
   }
@@ -55,9 +55,7 @@
 .reader__jump input { width: 64px; min-width: 44px; height: 44px; border: 1px solid #6d6d8a; border-radius: .625rem; padding: .5rem .25rem; background: var(--reader-ink); color: #fff; text-align: center; font: inherit; font-size: .875rem; font-variant-numeric: tabular-nums; caret-color: var(--reader-honey); }
 .reader__jump input:disabled { color: #9292aa; border-color: var(--reader-rule); cursor: not-allowed; }
 .reader__help { margin: 1rem 0 0; color: var(--reader-muted); text-align: center; font-size: .8125rem; line-height: 1.6; }
-@media (prefers-reduced-motion: reduce) {
-  .reader__book, .reader__book-wrap { pointer-events: none; }
-}
+.reader__stage--instant-turn :is(.reader__book, .reader__book-wrap) { pointer-events: none; }
 .reader__text { padding: clamp(1rem, 4vw, 2rem); border: 1px solid var(--reader-rule); border-radius: var(--reader-radius); background: var(--reader-stage); }
 .reader__text h2 { margin: 0 0 .5rem; font-family: var(--font-serif); font-size: 1.5rem; }
 .reader__text p { max-width: 70ch; margin-block: .5rem 1rem; line-height: 1.65; overflow-wrap: anywhere; }

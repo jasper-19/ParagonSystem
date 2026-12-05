@@ -71,6 +71,24 @@ describe('SpecialIssueReader lifecycle and navigation', () => {
       vi.unstubAllGlobals();
     }
   });
+  it('allows an explicit page curl override when the system requests reduced motion', () => {
+    const flipNext = vi.fn();
+    (reader as any).pageFlip = { flipNext };
+    reader.totalPages = 5;
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true }));
+    try {
+      expect(reader.prefersReducedMotion()).toBe(true);
+      reader.togglePageCurl();
+      expect(reader.prefersReducedMotion()).toBe(false);
+      reader.nextPage();
+      expect(flipNext).toHaveBeenCalledOnce();
+      reader.togglePageCurl();
+      expect(reader.prefersReducedMotion()).toBe(true);
+    } finally {
+      localStorage.removeItem('paragon-reader-page-curl');
+      vi.unstubAllGlobals();
+    }
+  });
   it('turns instantly on a deliberate reduced-motion drag and ignores a cancelled or vertical gesture', () => {
     const turnToNextPage = vi.fn();
     const turnToPrevPage = vi.fn();

@@ -82,6 +82,8 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
   private prefetchTimer?: ReturnType<typeof setTimeout>;
   private prefetchRequest = 0;
   private cornerPreviewMedia?: MediaQueryList;
+  private reducedMotionMedia?: MediaQueryList;
+  private pageCurlOverride: boolean | null = null;
   private viewReady = false;
   private resizeTimeout?: ReturnType<typeof setTimeout>;
   errorMessage = '';
@@ -118,6 +120,12 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
    * Initialize the component, load the PDF document
    */
   async ngOnInit(): Promise<void> {
+    if (this.isBrowser) {
+      try {
+        const preference = window.localStorage.getItem('paragon-reader-page-curl');
+        if (preference === 'on' || preference === 'off') this.pageCurlOverride = preference === 'on';
+      } catch { /* The per-visit setting remains usable when storage is blocked. */ }
+    }
     const slug = this.route.snapshot.paramMap.get('slug');
     if (!slug) { this.errorStatus = 404; this.errorMessage = 'Publication not found.'; return; }
 
@@ -182,8 +190,10 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
    */
   ngAfterViewInit(): void {
     if (!this.isBrowser) return;
-    this.cornerPreviewMedia = window.matchMedia?.('(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference)');
+    this.cornerPreviewMedia = window.matchMedia?.('(any-hover: hover) and (any-pointer: fine)');
+    this.reducedMotionMedia = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     this.cornerPreviewMedia?.addEventListener('change', this.updateCornerPreview);
+    this.reducedMotionMedia?.addEventListener('change', this.onReducedMotionChange);
     this.viewReady = true;
     this.updateLayoutMode();
     this.tryInitialRender();
@@ -191,6 +201,7 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.cornerPreviewMedia?.removeEventListener('change', this.updateCornerPreview);
+    this.reducedMotionMedia?.removeEventListener('change', this.onReducedMotionChange);
     this.destroyed = true;
     this.initialization++;
     this.cancelTextRequest();
@@ -530,9 +541,25 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
     void this.tryInitialRender();
   }
 
-  private prefersReducedMotion(): boolean {
-    return this.isBrowser && (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
+  prefersReducedMotion(): boolean {
+    if (this.pageCurlOverride !== null) return !this.pageCurlOverride;
+    return this.isBrowser && (this.reducedMotionMedia?.matches ??
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
   }
+
+  togglePageCurl(): void {
+    this.pageCurlOverride = this.prefersReducedMotion();
+    try {
+      window.localStorage.setItem('paragon-reader-page-curl', this.pageCurlOverride ? 'on' : 'off');
+    } catch { /* The per-visit setting remains usable when storage is blocked. */ }
+    this.onReducedMotionChange();
+  }
+
+  private readonly onReducedMotionChange = (): void => {
+    this.reducedMotionDrag = undefined;
+    this.updateCornerPreview();
+    this.cdr.markForCheck();
+  };
 
   startReducedMotionDrag(event: PointerEvent): void {
     if (!this.prefersReducedMotion() || this.zoom !== 1 || !event.isPrimary || event.button !== 0 ||
@@ -573,7 +600,8 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
     const book = this.pageFlip;
     if (!book?.getSettings) return;
     const preparing = this.flipbookContainer?.nativeElement.classList.contains('reader__book--preparing');
-    const enabled = !!this.cornerPreviewMedia?.matches && this.zoom === 1 && !preparing && !this.preparingTurn;
+    const enabled = !!this.cornerPreviewMedia?.matches && !this.prefersReducedMotion() &&
+      this.zoom === 1 && !preparing && !this.preparingTurn;
     book.getSettings().showPageCorners = enabled;
     if (!enabled) this.dismissCornerPreview(book);
   };

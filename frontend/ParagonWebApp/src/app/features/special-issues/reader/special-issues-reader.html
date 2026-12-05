@@ -29,9 +29,13 @@
         <div class="reader__view-control">
           <button type="button" class="reader__page-button" (click)="toggleTextView()"
             [attr.aria-pressed]="textView">Text view</button>
+          @if (!textView) {
+            <button type="button" class="reader__page-button" (click)="togglePageCurl()"
+              [attr.aria-pressed]="!prefersReducedMotion()">Page curl</button>
+          }
         </div>
       }
-      <div #readerContainer [style.display]="errorMessage || textView ? 'none' : null" class="reader__stage" [class.reader__stage--zoomed]="zoom > 1" role="region" aria-label="Publication pages" [attr.aria-busy]="isLoading"
+      <div #readerContainer [style.display]="errorMessage || textView ? 'none' : null" class="reader__stage" [class.reader__stage--zoomed]="zoom > 1" [class.reader__stage--instant-turn]="prefersReducedMotion()" role="region" aria-label="Publication pages" [attr.aria-busy]="isLoading"
         (pointerdown)="startReducedMotionDrag($event)" (pointerup)="finishReducedMotionDrag($event)"
         (pointercancel)="cancelReducedMotionDrag($event)" (lostpointercapture)="cancelReducedMotionDrag($event)">
         <div class="reader__book-wrap"><div #flipbookContainer class="reader__book"></div></div>
