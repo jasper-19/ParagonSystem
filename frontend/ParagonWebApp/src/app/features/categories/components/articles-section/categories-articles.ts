@@ -13,11 +13,12 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { Article } from '../../../../models/article.model';
 import { imageVariant } from '../../../../shared/utils/image-variant.util';
+import { ImagePlaceholderComponent } from '../../../../shared/components/image-placeholder/image-placeholder';
 
 @Component({
   selector: 'app-categories-articles',
   standalone: true,
-  imports: [CommonModule, RouterLink, PageLoaderComponent],
+  imports: [CommonModule, RouterLink, PageLoaderComponent, ImagePlaceholderComponent],
   templateUrl: './categories-articles.html',
   styleUrl: './categories-articles.scss'
 })

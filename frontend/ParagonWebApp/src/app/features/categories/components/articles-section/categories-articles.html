@@ -2,7 +2,13 @@
   <div class="article-grid">
     <article *ngFor="let article of articles" class="story-card">
       <a [routerLink]="['/article', article.slug]" [attr.aria-label]="article.title">
-        <div *ngIf="article.image" class="story-image"><img [src]="imageVariant(article.image, 'medium')" alt="" loading="lazy" decoding="async" /></div>
+        <div class="story-image">
+          @if (article.image) {
+            <img [src]="imageVariant(article.image, 'medium')" alt="" loading="lazy" decoding="async" />
+          } @else {
+            <app-image-placeholder size="small" aria-hidden="true" />
+          }
+        </div>
         <div class="story-copy">
           <div class="story-meta"><span class="story-category">{{ article.category }}</span><time [attr.datetime]="article.publishedAt | date:'yyyy-MM-dd'">{{ article.publishedAt | date:'MMM d, yyyy' }}</time><span class="story-views"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>{{ article.views }}<span class="sr-only"> views</span></span></div>
           <h3>{{ article.title }}</h3>
