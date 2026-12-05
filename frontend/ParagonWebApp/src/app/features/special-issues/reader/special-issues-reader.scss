@@ -57,7 +57,6 @@
 .reader__help { margin: 1rem 0 0; color: var(--reader-muted); text-align: center; font-size: .8125rem; line-height: 1.6; }
 @media (prefers-reduced-motion: reduce) {
   .reader__book, .reader__book-wrap { pointer-events: none; }
-  .reader__gesture-hint { display: none; }
 }
 .reader__text { padding: clamp(1rem, 4vw, 2rem); border: 1px solid var(--reader-rule); border-radius: var(--reader-radius); background: var(--reader-stage); }
 .reader__text h2 { margin: 0 0 .5rem; font-family: var(--font-serif); font-size: 1.5rem; }

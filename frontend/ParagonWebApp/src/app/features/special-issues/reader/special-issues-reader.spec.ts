@@ -71,6 +71,38 @@ describe('SpecialIssueReader lifecycle and navigation', () => {
       vi.unstubAllGlobals();
     }
   });
+  it('turns instantly on a deliberate reduced-motion drag and ignores a cancelled or vertical gesture', () => {
+    const turnToNextPage = vi.fn();
+    const turnToPrevPage = vi.fn();
+    const flipNext = vi.fn();
+    (reader as any).pageFlip = { turnToNextPage, turnToPrevPage, flipNext };
+    reader.totalPages = 8;
+    reader.currentPage = 4;
+    const book = document.createElement('div');
+    reader.flipbookContainer = new ElementRef(book);
+    vi.spyOn(book, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 400));
+    const event = (x: number, y: number) => ({
+      clientX: x, clientY: y, isPrimary: true, button: 0, pointerId: 1,
+      currentTarget: { setPointerCapture: vi.fn() },
+    } as unknown as PointerEvent);
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true }));
+    try {
+      reader.startReducedMotionDrag(event(200, 150));
+      reader.finishReducedMotionDrag(event(130, 155));
+      reader.startReducedMotionDrag(event(100, 150));
+      reader.finishReducedMotionDrag(event(180, 155));
+      reader.startReducedMotionDrag(event(200, 150));
+      reader.finishReducedMotionDrag(event(170, 250));
+      reader.startReducedMotionDrag(event(200, 150));
+      reader.cancelReducedMotionDrag(event(180, 155));
+      reader.finishReducedMotionDrag(event(130, 155));
+      expect(turnToNextPage).toHaveBeenCalledOnce();
+      expect(turnToPrevPage).toHaveBeenCalledOnce();
+      expect(flipNext).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it('uses one-based page numbers for valid jumps and rejects out-of-range values', () => {
     const turnToPage = vi.fn();
     (reader as any).pageFlip = { turnToPage };

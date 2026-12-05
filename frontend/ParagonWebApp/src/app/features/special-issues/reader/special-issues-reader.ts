@@ -93,6 +93,7 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
   private loadingTask?: pdfjsLib.PDFDocumentLoadingTask;
   private generation = 0;
   private preparingTurn = false;
+  private reducedMotionDrag?: { pointerId: number; x: number; y: number; generation: number; page: number };
   private initialization = 0;
   private readonly renderQueue = new PdfRenderQueue(2);
   private pendingPages = new Map<number, Promise<void>>();
@@ -531,6 +532,41 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
 
   private prefersReducedMotion(): boolean {
     return this.isBrowser && (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
+  }
+
+  startReducedMotionDrag(event: PointerEvent): void {
+    if (!this.prefersReducedMotion() || this.zoom !== 1 || !event.isPrimary || event.button !== 0 ||
+        this.navigationUnavailable || this.textView || !this.pageFlip || this.preparingTurn) return;
+    const book = this.flipbookContainer?.nativeElement;
+    if (!book || book.classList.contains('reader__book--preparing')) return;
+    const bounds = book.getBoundingClientRect();
+    if (event.clientX < bounds.left || event.clientX > bounds.right ||
+        event.clientY < bounds.top || event.clientY > bounds.bottom) return;
+
+    this.reducedMotionDrag = {
+      pointerId: event.pointerId, x: event.clientX, y: event.clientY,
+      generation: this.generation, page: this.currentPage,
+    };
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  }
+
+  finishReducedMotionDrag(event: PointerEvent): void {
+    const drag = this.reducedMotionDrag;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    this.reducedMotionDrag = undefined;
+    if (drag.generation !== this.generation || drag.page !== this.currentPage ||
+        !this.prefersReducedMotion() || this.zoom !== 1 ||
+        this.textView || this.navigationUnavailable) return;
+
+    const horizontal = event.clientX - drag.x;
+    const vertical = event.clientY - drag.y;
+    if (Math.abs(horizontal) < 40 || Math.abs(horizontal) < 1.5 * Math.abs(vertical)) return;
+    if (horizontal < 0) this.nextPage();
+    else this.prevPage();
+  }
+
+  cancelReducedMotionDrag(event: PointerEvent): void {
+    if (this.reducedMotionDrag?.pointerId === event.pointerId) this.reducedMotionDrag = undefined;
   }
 
   private readonly updateCornerPreview = (): void => {
