@@ -1,6 +1,11 @@
 :host { display: block; min-width: 0; }
 :host ::ng-deep .article-copy { font-size: 1.0625rem; line-height: 1.85; color: #202033; overflow-wrap: anywhere; margin-bottom: 1.5rem; }
 :host ::ng-deep .article-copy p { margin: 0 0 1.25rem; }
+:host ::ng-deep .article-copy:not(:has(> *)),
+:host ::ng-deep .article-copy p {
+  text-align: justify;
+  hyphens: auto;
+}
 :host ::ng-deep .article-copy.first-paragraph > p:first-of-type,
 :host ::ng-deep .article-copy.first-paragraph:not(:has(> *)) { display: flow-root; }
 :host ::ng-deep .article-copy.first-paragraph > p:first-of-type::first-letter,
@@ -32,6 +37,7 @@
 :host ::ng-deep .article-copy .ql-align-center { text-align: center; }
 :host ::ng-deep .article-copy .ql-align-right { text-align: right; }
 :host ::ng-deep .article-copy .ql-align-justify { text-align: justify; }
+:host ::ng-deep .article-copy .ql-align-left { text-align: left; }
 .body-image { margin-block: 2rem; }
 .body-image img { display: block; max-height: 70svh; width: 100%; object-fit: contain; background: #f7f6f2; }
 .body-image figcaption { margin-top: .75rem; font-size: .75rem; line-height: 1.7; color: var(--article-muted); }

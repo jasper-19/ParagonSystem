@@ -1,5 +1,5 @@
 :host { display: block; }
-.article-page { --article-ink: #000035; --article-gold: #f4b400; --article-muted: #53536c; --article-rule: #dcdce3; --article-paper: #f8f6f1; --article-radius: 1rem; --article-gap: clamp(1rem, 2.4vw, 1.75rem); --article-width: min(100% - 3rem, 1200px); color: var(--article-ink); background: var(--article-paper); min-width: 0; }
+.article-page { --article-ink: #000035; --article-gold: #f4b400; --article-muted: #53536c; --article-rule: #dcdce3; --article-paper: #f8f6f1; --article-radius: 1rem; --article-gap: clamp(1rem, 2.4vw, 1.75rem); --article-width: min(100% - 3rem, 1200px); --article-text-width: 46rem; color: var(--article-ink); background: var(--article-paper); min-width: 0; }
 .article-page > article { background: #fff; }
 .article-opening, .article-cover, .article-reading-layout { width: var(--article-width); margin-inline: auto; }
 .article-opening { padding-top: clamp(1rem, 4vw, 3.5rem); }
@@ -11,14 +11,16 @@
 }
 .article-cover img { display: block; width: 100%; height: auto; max-height: min(70svh, 680px); object-fit: contain; }
 .article-reading-layout {
+  --reading-rail-width: 17rem;
+  --reading-gap: clamp(1.5rem, 3vw, 2.5rem);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(14rem, 17rem);
+  grid-template-columns: minmax(0, 1fr) minmax(14rem, var(--reading-rail-width));
   align-items: start;
-  gap: clamp(1.5rem, 6vw, 5rem);
+  gap: var(--reading-gap);
+  max-width: calc(var(--article-text-width) + var(--reading-gap) + var(--reading-rail-width));
   padding-block: clamp(1.5rem, 4vw, 3rem) clamp(2rem, 6vw, 5rem);
 }
 .article-body { min-width: 0; }
-.article-body > app-article-section { max-width: 68ch; }
 .article-error { width: min(100% - 2rem, 680px); min-height: 50svh; margin-inline: auto; padding-block: 4rem; }
 .article-error h1 { font: 700 2rem/1.2 var(--font-serif); }
 .article-error p { margin-top: 1rem; font-size: 1rem; line-height: 1.8; color: var(--article-muted); }
@@ -40,8 +42,16 @@
 .article-topics li { min-width: 0; }
 .article-topics span { display: inline-block; background: var(--article-paper); border-radius: .5rem; padding: .375rem .625rem; font-size: .75rem; overflow-wrap: anywhere; }
 ::selection { background: var(--article-gold); color: var(--article-ink); }
-@media (max-width: 899px) {
-  .article-reading-layout { grid-template-columns: minmax(0, 1fr); }
+@media (width < 900px) {
+  .article-reading-layout {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: var(--article-text-width);
+  }
+}
+@media (640px <= width < 900px) {
+  .article-details:has(.article-topics) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 @media (max-width: 639px) {
   .article-page { --article-width: calc(100% - 2rem); }

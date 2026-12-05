@@ -6,7 +6,16 @@
 .article-navigation svg { width: 20px; height: 20px; }
 .article-category { font-weight: 600; text-decoration: underline; text-decoration-color: var(--article-gold); text-decoration-thickness: 2px; text-underline-offset: 5px; }
 h1 { max-width: 28ch; font: 700 clamp(2rem, 4.7vw, 4.25rem)/1.08 var(--font-serif); letter-spacing: -.03em; overflow-wrap: anywhere; }
-.article-deck { max-width: 66ch; margin-top: 1rem; font-size: clamp(1rem, 1.5vw, 1.1875rem); line-height: 1.65; color: var(--article-muted); text-wrap: pretty; }
+.article-deck {
+  max-width: var(--article-text-width, 46rem);
+  margin-top: 1rem;
+  font-size: clamp(1rem, 1.5vw, 1.1875rem);
+  line-height: 1.65;
+  color: var(--article-muted);
+  text-align: justify;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
 .article-byline-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; margin-top: clamp(1.25rem, 3vw, 2rem); border-block: 1px solid var(--article-rule); padding-block: .875rem; }
 .article-byline { min-width: 0; font-size: .8125rem; line-height: 1.7; }
 .article-byline strong { font-weight: 600; }

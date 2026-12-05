@@ -1,6 +1,6 @@
 <main id="main-content" class="article-page">
   <ng-container *ngIf="article$ | async as article; else loading">
-    <article>
+    <article [attr.lang]="article.language || null">
       <app-article-meta class="article-opening" [title]="article.title" [excerpt]="article.excerpt" [author]="article.author" [publishedAt]="article.publishedAt || undefined" [category]="article.category" [views]="article.views" [photoby]="article.photoby" [graphicby]="article.graphicby" [illusrationby]="article.illusrationby" [readingTime]="(readingTime$ | async) || undefined" />
       <figure *ngIf="article.image" class="article-cover"><img [src]="imageVariant(article.image, 'large')" [alt]="article.title" fetchpriority="high" decoding="async" /></figure>
       <div class="article-reading-layout">
