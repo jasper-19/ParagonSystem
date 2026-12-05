@@ -81,6 +81,7 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
   private stopBookAnimation?: () => void;
   private prefetchTimer?: ReturnType<typeof setTimeout>;
   private prefetchRequest = 0;
+  private cornerPreviewMedia?: MediaQueryList;
   private viewReady = false;
   private resizeTimeout?: ReturnType<typeof setTimeout>;
   errorMessage = '';
@@ -180,12 +181,15 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
    */
   ngAfterViewInit(): void {
     if (!this.isBrowser) return;
+    this.cornerPreviewMedia = window.matchMedia?.('(any-hover: hover) and (any-pointer: fine) and (prefers-reduced-motion: no-preference)');
+    this.cornerPreviewMedia?.addEventListener('change', this.updateCornerPreview);
     this.viewReady = true;
     this.updateLayoutMode();
     this.tryInitialRender();
   }
 
   ngOnDestroy(): void {
+    this.cornerPreviewMedia?.removeEventListener('change', this.updateCornerPreview);
     this.destroyed = true;
     this.initialization++;
     this.cancelTextRequest();
@@ -402,6 +406,7 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
     const isCurrent = () => !this.destroyed && generation === this.generation && request === this.prefetchRequest;
     const book = this.flipbookContainer?.nativeElement;
     book?.classList.add('reader__book--preparing');
+    this.updateCornerPreview();
     // Display the requested page/spread before spending CPU on neighboring pages.
     try {
       await this.ensureFlipbookPagesRendered(page, true);
@@ -410,6 +415,8 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
     if (!isCurrent()) return;
+    book?.classList.remove('reader__book--preparing');
+    this.updateCornerPreview();
     if (this.zoom > 1) {
       // PageFlip places the standalone cover in the right-hand half of a spread.
       // Start panning at that page rather than an enlarged empty left cover slot.
@@ -423,12 +430,8 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
     this.prefetchTimer = setTimeout(() => {
       if (!isCurrent()) return;
       // Prefetch failures must not hide already readable pages; navigation retries them.
-      void this.ensureFlipbookPagesRendered(page).catch(() => {}).finally(() => {
-        if (isCurrent()) {
-          book?.classList.remove('reader__book--preparing');
-        }
-      });
-    }, 100);
+      void this.ensureFlipbookPagesRendered(page).catch(() => {});
+    }, 0);
   }
 
   private async ensureFlipbookPagesRendered(centerPage: number, visibleOnly = false): Promise<void> {
@@ -443,7 +446,10 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
     const end = Math.min(this.totalPages, visibleOnly ? lastVisible : lastVisible + radius);
 
     const generation = this.generation;
-    for (let p = start; p <= end; p++) {
+    // Warm the next spread before the previous one for forward reading.
+    const pages = Array.from({ length: end - start + 1 }, (_, index) => start + index);
+    if (!visibleOnly) pages.reverse();
+    for (const p of pages) {
       if (this.destroyed || generation !== this.generation) return;
       if (this.pageImageUrlCache.has(p)) continue;
       let pending = this.pendingPages.get(p);
@@ -527,13 +533,31 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
     return this.isBrowser && (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
   }
 
+  private readonly updateCornerPreview = (): void => {
+    const book = this.pageFlip;
+    if (!book?.getSettings) return;
+    const preparing = this.flipbookContainer?.nativeElement.classList.contains('reader__book--preparing');
+    const enabled = !!this.cornerPreviewMedia?.matches && this.zoom === 1 && !preparing && !this.preparingTurn;
+    book.getSettings().showPageCorners = enabled;
+    if (!enabled) this.dismissCornerPreview(book);
+  };
+
+  private dismissCornerPreview(book: typeof this.pageFlip): void {
+    if (book.getState?.() !== 'fold_corner') return;
+    book.getFlipController().showCorner({ x: -1, y: -1 });
+    book.getRender().finishAnimation();
+  }
+
   private async turnWhenReady(page: number, turn: () => void): Promise<void> {
     const book = this.pageFlip;
-    if (this.preparingTurn || (book.getState && book.getState() !== 'read')) return;
+    if (this.preparingTurn) return;
+    this.dismissCornerPreview(book);
+    if (book.getState && book.getState() !== 'read') return;
     const generation = this.generation;
     const currentPage = this.currentPage;
     const container = this.flipbookContainer?.nativeElement;
     this.preparingTurn = true;
+    this.updateCornerPreview();
     container?.classList.add('reader__book--turn-requested');
     try {
       if (this.pdfDoc) await this.ensureFlipbookPagesRendered(page, true);
@@ -548,6 +572,7 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
       if (generation === this.generation) {
         this.preparingTurn = false;
         container?.classList.remove('reader__book--turn-requested');
+        this.updateCornerPreview();
       }
     }
   }

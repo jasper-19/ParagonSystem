@@ -104,6 +104,21 @@ describe('SpecialIssueReader lifecycle and navigation', () => {
     reader.jumpToPage(10);
     expect(turnToPage).not.toHaveBeenCalled();
   });
+  it('settles a passive corner preview before turning from the toolbar', () => {
+    const flipNext = vi.fn();
+    const showCorner = vi.fn();
+    const getState = vi.fn().mockReturnValue('fold_corner');
+    const finishAnimation = vi.fn(() => getState.mockReturnValue('read'));
+    (reader as any).pageFlip = {
+      flipNext, getState, getFlipController: () => ({ showCorner }),
+      getRender: () => ({ finishAnimation }),
+    };
+    reader.totalPages = 5;
+    reader.nextPage();
+    expect(showCorner).toHaveBeenCalledWith({ x: -1, y: -1 });
+    expect(finishAnimation).toHaveBeenCalledOnce();
+    expect(flipNext).toHaveBeenCalledOnce();
+  });
   it('shows single-page labels on narrow screens and handles a final unpaired page', () => {
     reader.totalPages = 6;
     reader.currentPage = 3;
@@ -250,7 +265,7 @@ describe('SpecialIssueReader lifecycle and navigation', () => {
     expect(render).toHaveBeenLastCalledWith(8);
     vi.useRealTimers();
   });
-  it('unlocks dragging if a neighboring page fails to prefetch', async () => {
+  it('unlocks dragging as soon as visible pages render, even if prefetch fails', async () => {
     vi.useFakeTimers();
     try {
       const book = document.createElement('div');
@@ -260,7 +275,7 @@ describe('SpecialIssueReader lifecycle and navigation', () => {
         .mockRejectedValueOnce(new Error('Could not prefetch page'));
 
       await (reader as any).renderVisibleAndPrefetch(1);
-      expect(book.classList.contains('reader__book--preparing')).toBe(true);
+      expect(book.classList.contains('reader__book--preparing')).toBe(false);
       await vi.advanceTimersByTimeAsync(100);
       expect(book.classList.contains('reader__book--preparing')).toBe(false);
     } finally {
