@@ -348,6 +348,7 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
         startPage: Math.max(0, this.currentPage - 1),
         autoSize: true,
         showCover: true,
+        showPageCorners: false,
         mobileScrollSupport: true,
         maxShadowOpacity: 0.5,
       });
@@ -384,11 +385,6 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
 
     // Jump to current page and render initial surrounding pages.
     const initialPage = Math.max(1, Math.min(this.totalPages, this.currentPage));
-    if (this.pageFlip?.flip) {
-      try {
-        this.pageFlip.flip(initialPage - 1);
-      } catch {}
-    }
     await this.renderVisibleAndPrefetch(initialPage);
     if (!this.destroyed && generation === this.generation) this.cdr.detectChanges();
   }
@@ -500,14 +496,20 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
     void this.tryInitialRender();
   }
 
+  private prefersReducedMotion(): boolean {
+    return this.isBrowser && (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
+  }
+
   nextPage() {
     if (this.textView) {
       this.jumpToPage(this.textPage + 1);
       return;
     }
-    if (this.pageFlip?.flipNext) {
+    if (!this.canGoNext) return;
+    const turn = this.prefersReducedMotion() ? 'turnToNextPage' : 'flipNext';
+    if (this.pageFlip?.[turn]) {
       try {
-        this.pageFlip.flipNext();
+        this.pageFlip[turn]();
         return;
       } catch {}
     }
@@ -519,9 +521,11 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
       this.jumpToPage(this.textPage - 1);
       return;
     }
-    if (this.pageFlip?.flipPrev) {
+    if (!this.canGoPrev) return;
+    const turn = this.prefersReducedMotion() ? 'turnToPrevPage' : 'flipPrev';
+    if (this.pageFlip?.[turn]) {
       try {
-        this.pageFlip.flipPrev();
+        this.pageFlip[turn]();
         return;
       } catch {}
     }
@@ -539,9 +543,10 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
-    if (this.pageFlip?.flip) {
+    const turn = this.prefersReducedMotion() ? 'turnToPage' : 'flip';
+    if (this.pageFlip?.[turn]) {
       try {
-        this.pageFlip.flip(page - 1);
+        this.pageFlip[turn](page - 1);
         return;
       } catch {}
     }

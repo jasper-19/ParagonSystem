@@ -204,3 +204,8 @@
     :is(.join-button, .join-text-link):not(:disabled):hover svg { translate: 4px; }
   }
 }
+@media (prefers-reduced-motion: no-preference) {
+  :host ::ng-deep .join-page :is(.join-faq-list article > div, .join-feedback-dialog) {
+    animation: public-disclosure-in var(--public-disclosure-motion);
+  }
+}

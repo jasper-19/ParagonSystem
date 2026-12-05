@@ -45,6 +45,32 @@ describe('SpecialIssueReader lifecycle and navigation', () => {
     reader.onKeyDown({ key: 'ArrowRight', target: document.createElement('input') } as unknown as KeyboardEvent);
     expect(next).not.toHaveBeenCalled();
   });
+  it('uses instant PageFlip methods for reduced motion', () => {
+    const turnToNextPage = vi.fn();
+    const turnToPrevPage = vi.fn();
+    const turnToPage = vi.fn();
+    const flipNext = vi.fn();
+    const flipPrev = vi.fn();
+    const flip = vi.fn();
+    (reader as any).pageFlip = { turnToNextPage, turnToPrevPage, turnToPage, flipNext, flipPrev, flip };
+    reader.totalPages = 7;
+    reader.currentPage = 2;
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true }));
+
+    try {
+      reader.nextPage();
+      reader.prevPage();
+      reader.jumpToPage(5);
+      expect(turnToNextPage).toHaveBeenCalledOnce();
+      expect(turnToPrevPage).toHaveBeenCalledOnce();
+      expect(turnToPage).toHaveBeenCalledWith(4);
+      expect(flipNext).not.toHaveBeenCalled();
+      expect(flipPrev).not.toHaveBeenCalled();
+      expect(flip).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it('uses one-based page numbers for valid jumps and rejects out-of-range values', () => {
     const flip = vi.fn();
     (reader as any).pageFlip = { flip };

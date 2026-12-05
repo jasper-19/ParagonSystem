@@ -47,6 +47,10 @@
 .reader__jump input { width: 64px; min-width: 44px; height: 44px; border: 1px solid #6d6d8a; border-radius: .625rem; padding: .5rem .25rem; background: var(--reader-ink); color: #fff; text-align: center; font: inherit; font-size: .875rem; font-variant-numeric: tabular-nums; caret-color: var(--reader-honey); }
 .reader__jump input:disabled { color: #9292aa; border-color: var(--reader-rule); cursor: not-allowed; }
 .reader__help { margin: 1rem 0 0; color: var(--reader-muted); text-align: center; font-size: .8125rem; line-height: 1.6; }
+@media (prefers-reduced-motion: reduce) {
+  .reader__book, .reader__book-wrap { pointer-events: none; }
+  .reader__gesture-hint { display: none; }
+}
 .reader__text { padding: clamp(1rem, 4vw, 2rem); border: 1px solid var(--reader-rule); border-radius: var(--reader-radius); background: var(--reader-stage); }
 .reader__text h2 { margin: 0 0 .5rem; font-family: var(--font-serif); font-size: 1.5rem; }
 .reader__text p { max-width: 70ch; margin-block: .5rem 1rem; line-height: 1.65; overflow-wrap: anywhere; }
@@ -93,4 +97,9 @@
   }
   .reader__back svg { transition: translate var(--public-action-motion); }
   .reader__back:hover svg { translate: -4px; }
+}
+
+.reader__page-button:enabled:active, .reader__fullscreen:active {
+  background: #252550;
+  border-color: var(--reader-honey);
 }

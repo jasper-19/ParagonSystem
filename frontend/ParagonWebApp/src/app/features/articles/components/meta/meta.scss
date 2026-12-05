@@ -36,8 +36,18 @@ h1 { max-width: 28ch; font: 700 clamp(2rem, 4.7vw, 4.25rem)/1.08 var(--font-seri
 @media (max-width: 767px) { .article-byline-row { align-items: start; flex-direction: column; gap: 1rem; } }
 @media (max-width: 639px) { .article-navigation { margin-bottom: 1rem; } }
 
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .share-native { transition: background-color var(--public-action-motion), border-color var(--public-action-motion); }
+@media (prefers-reduced-motion: no-preference) {
+  .article-sharing button {
+    transition: background-color var(--public-action-motion), border-color var(--public-action-motion), color var(--public-action-motion);
+  }
+  .share-copy svg path:only-child { animation: share-confirmed var(--public-action-motion); }
+}
+
+@keyframes share-confirmed {
+  from { opacity: .45; }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .article-navigation a svg { transition: translate var(--public-action-motion); }
   .article-navigation a:hover svg { translate: -4px; }
 }

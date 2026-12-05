@@ -32,6 +32,7 @@
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .publication-footer .footer-link { transition: color var(--public-action-motion); }
-  .publication-footer .footer-social-link svg { transition: scale var(--public-action-motion); }
-  .publication-footer .footer-social-link:hover svg { scale: 1.08; }
+  .publication-footer .footer-social-link {
+    transition: background-color var(--public-action-motion), border-color var(--public-action-motion), color var(--public-action-motion);
+  }
 }

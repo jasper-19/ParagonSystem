@@ -106,3 +106,10 @@ kbd { padding: .125rem .375rem; border: 1px solid var(--search-rule); font: inhe
     transition: background-color var(--public-action-motion), color var(--public-action-motion);
   }
 }
+@media (prefers-reduced-motion: no-preference) {
+  .search-backdrop { animation: public-scrim-in var(--public-disclosure-motion); }
+  .search-dialog {
+    --public-disclosure-offset: -6px;
+    animation: public-disclosure-in var(--public-disclosure-motion);
+  }
+}

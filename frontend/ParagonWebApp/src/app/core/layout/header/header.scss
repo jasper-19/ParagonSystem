@@ -67,3 +67,9 @@
 .header-menu-button[aria-expanded="true"] {
   background: #f4b400;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .header-mobile-nav {
+    --public-disclosure-offset: -4px;
+    animation: public-disclosure-in var(--public-disclosure-motion);
+  }
+}

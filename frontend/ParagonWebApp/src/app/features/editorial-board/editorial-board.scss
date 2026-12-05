@@ -73,3 +73,12 @@ h1 { font: 400 clamp(2.75rem, 5vw, 4rem)/1.12 var(--font-serif); letter-spacing:
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .board-message button { transition: background-color var(--public-action-motion), color var(--public-action-motion); }
 }
+.board-adviser-list article:target {
+  border-color: var(--board-gold);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .board-adviser-list article {
+    transition: border-color var(--public-action-motion);
+  }
+}
