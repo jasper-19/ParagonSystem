@@ -27,7 +27,7 @@
       </div>
     }
 
-    <div class="information-layout" [class.information-layout--contact]="pageKey() === 'contact-us'">
+    <div class="information-layout" [class.information-layout--contact]="pageKey() === 'contact-us'" [class.information-layout--story]="pageKey() === 'our-story'">
       <aside class="information-sidebar">
         @if (pageKey() === 'contact-us') {
           <div class="contact-details">
