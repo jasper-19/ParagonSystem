@@ -250,6 +250,23 @@ describe('SpecialIssueReader lifecycle and navigation', () => {
     expect(render).toHaveBeenLastCalledWith(8);
     vi.useRealTimers();
   });
+  it('unlocks dragging if a neighboring page fails to prefetch', async () => {
+    vi.useFakeTimers();
+    try {
+      const book = document.createElement('div');
+      reader.flipbookContainer = new ElementRef(book);
+      vi.spyOn(reader as any, 'ensureFlipbookPagesRendered')
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(new Error('Could not prefetch page'));
+
+      await (reader as any).renderVisibleAndPrefetch(1);
+      expect(book.classList.contains('reader__book--preparing')).toBe(true);
+      await vi.advanceTimersByTimeAsync(100);
+      expect(book.classList.contains('reader__book--preparing')).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('zooms without downloading the document again and clamps the supported range', () => {
     const doc = {} as any;
     reader.pdfDoc = doc;

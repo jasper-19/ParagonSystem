@@ -80,6 +80,7 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
   zoom = 1;
   private stopBookAnimation?: () => void;
   private prefetchTimer?: ReturnType<typeof setTimeout>;
+  private prefetchRequest = 0;
   private viewReady = false;
   private resizeTimeout?: ReturnType<typeof setTimeout>;
   errorMessage = '';
@@ -397,11 +398,18 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
 
   private async renderVisibleAndPrefetch(page: number): Promise<void> {
     const generation = this.generation;
+    const request = ++this.prefetchRequest;
+    const isCurrent = () => !this.destroyed && generation === this.generation && request === this.prefetchRequest;
     const book = this.flipbookContainer?.nativeElement;
     book?.classList.add('reader__book--preparing');
     // Display the requested page/spread before spending CPU on neighboring pages.
-    await this.ensureFlipbookPagesRendered(page, true);
-    if (this.destroyed || generation !== this.generation) return;
+    try {
+      await this.ensureFlipbookPagesRendered(page, true);
+    } catch (error) {
+      if (isCurrent()) throw error;
+      return;
+    }
+    if (!isCurrent()) return;
     if (this.zoom > 1) {
       // PageFlip places the standalone cover in the right-hand half of a spread.
       // Start panning at that page rather than an enlarged empty left cover slot.
@@ -413,14 +421,13 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
     }
     clearTimeout(this.prefetchTimer);
     this.prefetchTimer = setTimeout(() => {
-      if (this.destroyed || generation !== this.generation) return;
+      if (!isCurrent()) return;
       // Prefetch failures must not hide already readable pages; navigation retries them.
-      const currentPage = this.currentPage;
-      void this.ensureFlipbookPagesRendered(page).then(() => {
-        if (generation === this.generation && currentPage === this.currentPage) {
+      void this.ensureFlipbookPagesRendered(page).catch(() => {}).finally(() => {
+        if (isCurrent()) {
           book?.classList.remove('reader__book--preparing');
         }
-      }).catch(() => {});
+      });
     }, 100);
   }
 
