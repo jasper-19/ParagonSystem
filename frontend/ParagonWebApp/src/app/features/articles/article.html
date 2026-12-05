@@ -1,23 +1,30 @@
 <main id="main-content" class="article-page">
   <ng-container *ngIf="article$ | async as article; else loading">
     <article>
-      <div class="article-opening" [class.article-opening--illustrated]="article.image">
-        <app-article-meta [title]="article.title" [excerpt]="article.excerpt" [author]="article.author" [publishedAt]="article.publishedAt || undefined" [category]="article.category" [views]="article.views" [photoby]="article.photoby" [graphicby]="article.graphicby" [illusrationby]="article.illusrationby" [readingTime]="(readingTime$ | async) || undefined" />
-        <figure *ngIf="article.image" class="article-cover"><img [src]="imageVariant(article.image, 'large')" [alt]="article.title" fetchpriority="high" decoding="async" /></figure>
-      </div>
+      <app-article-meta class="article-opening" [title]="article.title" [excerpt]="article.excerpt" [author]="article.author" [publishedAt]="article.publishedAt || undefined" [category]="article.category" [views]="article.views" [photoby]="article.photoby" [graphicby]="article.graphicby" [illusrationby]="article.illusrationby" [readingTime]="(readingTime$ | async) || undefined" />
+      <figure *ngIf="article.image" class="article-cover"><img [src]="imageVariant(article.image, 'large')" [alt]="article.title" fetchpriority="high" decoding="async" /></figure>
       <div class="article-reading-layout">
         <section aria-label="Article body" *ngIf="articleView$ | async as view" class="article-body">
           <app-article-section *ngFor="let section of view.sections; let isFirst = first" [section]="section" [isFirst]="isFirst" />
         </section>
-        <aside class="article-details" aria-labelledby="article-details-heading"><div class="article-details-inner">
-          <h2 id="article-details-heading">Article details</h2>
-          <dl><div><dt>Section</dt><dd>{{ article.category }}</dd></div><div><dt>Published</dt><dd>{{ article.publishedAt | date:'MMM d, yyyy' }}</dd></div><div><dt>Reading time</dt><dd>{{ (readingTime$ | async) || '1 min read' }}</dd></div></dl>
-          <div *ngIf="article.tags.length" class="article-topics"><h2 id="topics-heading">Topics</h2><ul aria-labelledby="topics-heading"><li *ngFor="let tag of article.tags"><span>#{{ tag }}</span></li></ul></div>
-        </div></aside>
+        <aside class="article-details" aria-labelledby="article-details-heading">
+          <div class="article-details-tile">
+            <h2 id="article-details-heading">Article details</h2>
+            <dl>
+              <div><dt>Section</dt><dd>{{ article.category }}</dd></div>
+              <div *ngIf="article.publishedAt"><dt>Published</dt><dd>{{ article.publishedAt | date:'MMM d, yyyy' }}</dd></div>
+              <div *ngIf="readingTime$ | async as readingTime"><dt>Reading time</dt><dd>{{ readingTime }}</dd></div>
+            </dl>
+          </div>
+          <div *ngIf="article.tags.length" class="article-details-tile article-topics">
+            <h2 id="topics-heading">Topics</h2>
+            <ul aria-labelledby="topics-heading"><li *ngFor="let tag of article.tags"><span>#{{ tag }}</span></li></ul>
+          </div>
+        </aside>
       </div>
     </article>
-    <app-staff-application />
     <ng-container *ngIf="articleFeed() as feed"><app-related [articles]="feed.related" /><app-other-stories [articles]="feed.otherStories" /></ng-container>
+    <app-staff-application />
   </ng-container>
 </main>
 <ng-template #loading>
