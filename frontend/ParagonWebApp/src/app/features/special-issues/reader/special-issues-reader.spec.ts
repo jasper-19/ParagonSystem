@@ -72,14 +72,37 @@ describe('SpecialIssueReader lifecycle and navigation', () => {
     }
   });
   it('uses one-based page numbers for valid jumps and rejects out-of-range values', () => {
-    const flip = vi.fn();
-    (reader as any).pageFlip = { flip };
+    const turnToPage = vi.fn();
+    (reader as any).pageFlip = { turnToPage };
     reader.totalPages = 5;
     reader.jumpToPage(3);
-    expect(flip).toHaveBeenCalledExactlyOnceWith(2);
-    flip.mockClear();
+    expect(turnToPage).toHaveBeenCalledExactlyOnceWith(2);
+    turnToPage.mockClear();
     for (const page of [0, -1, 6, Number.NaN, Number.POSITIVE_INFINITY]) reader.jumpToPage(page);
-    expect(flip).not.toHaveBeenCalled();
+    expect(turnToPage).not.toHaveBeenCalled();
+  });
+  it('waits for the destination before turning and ignores overlapping input', async () => {
+    const flipNext = vi.fn();
+    const turnToPage = vi.fn();
+    const getState = vi.fn().mockReturnValue('read');
+    (reader as any).pageFlip = { flipNext, turnToPage, getState };
+    reader.totalPages = 12;
+    reader.isLoading = false;
+    reader.pdfDoc = {} as any;
+    let ready!: () => void;
+    const render = vi.spyOn(reader as any, 'ensureFlipbookPagesRendered')
+      .mockReturnValue(new Promise<void>(resolve => { ready = resolve; }));
+
+    reader.nextPage();
+    reader.nextPage();
+    expect(render).toHaveBeenCalledExactlyOnceWith(2, true);
+    expect(flipNext).not.toHaveBeenCalled();
+    ready();
+    await Promise.resolve();
+    expect(flipNext).toHaveBeenCalledOnce();
+    getState.mockReturnValue('flipping');
+    reader.jumpToPage(10);
+    expect(turnToPage).not.toHaveBeenCalled();
   });
   it('shows single-page labels on narrow screens and handles a final unpaired page', () => {
     reader.totalPages = 6;
@@ -299,7 +322,7 @@ describe('SpecialIssueReader accessible controls', () => {
   });
 
   it('wires labelled navigation and jump controls to the flipbook engine', () => {
-    const engine = { flipPrev: vi.fn(), flipNext: vi.fn(), flip: vi.fn() };
+    const engine = { flipPrev: vi.fn(), flipNext: vi.fn(), turnToPage: vi.fn() };
     (fixture.componentInstance as any).pageFlip = engine;
     fixture.componentInstance.currentPage = 2;
     fixture.changeDetectorRef.markForCheck();
@@ -310,7 +333,7 @@ describe('SpecialIssueReader accessible controls', () => {
     input.value = '5'; input.dispatchEvent(new Event('change'));
     expect(engine.flipPrev).toHaveBeenCalledOnce();
     expect(engine.flipNext).toHaveBeenCalledOnce();
-    expect(engine.flip).toHaveBeenCalledWith(4);
+    expect(engine.turnToPage).toHaveBeenCalledWith(4);
   });
 
   it('provides independently paginated text when the visual viewer is unavailable', async () => {

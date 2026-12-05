@@ -90,6 +90,7 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
   private loadSubscription?: Subscription;
   private loadingTask?: pdfjsLib.PDFDocumentLoadingTask;
   private generation = 0;
+  private preparingTurn = false;
   private initialization = 0;
   private readonly renderQueue = new PdfRenderQueue(2);
   private pendingPages = new Map<number, Promise<void>>();
@@ -223,6 +224,8 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
 
   private destroyFlipbook(): void {
     this.generation++;
+    this.preparingTurn = false;
+    this.flipbookContainer?.nativeElement.classList.remove('reader__book--turn-requested');
     clearTimeout(this.prefetchTimer);
     this.stopBookAnimation?.();
     this.stopBookAnimation = undefined;
@@ -352,7 +355,8 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
         showCover: true,
         showPageCorners: false,
         mobileScrollSupport: true,
-        maxShadowOpacity: 0.5,
+        flippingTime: 450,
+        maxShadowOpacity: 0.25,
       });
 
       this.stopBookAnimation = ownPageFlipAnimation(this.pageFlip);
@@ -393,6 +397,8 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
 
   private async renderVisibleAndPrefetch(page: number): Promise<void> {
     const generation = this.generation;
+    const book = this.flipbookContainer?.nativeElement;
+    book?.classList.add('reader__book--preparing');
     // Display the requested page/spread before spending CPU on neighboring pages.
     await this.ensureFlipbookPagesRendered(page, true);
     if (this.destroyed || generation !== this.generation) return;
@@ -409,7 +415,12 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
     this.prefetchTimer = setTimeout(() => {
       if (this.destroyed || generation !== this.generation) return;
       // Prefetch failures must not hide already readable pages; navigation retries them.
-      void this.ensureFlipbookPagesRendered(page).catch(() => {});
+      const currentPage = this.currentPage;
+      void this.ensureFlipbookPagesRendered(page).then(() => {
+        if (generation === this.generation && currentPage === this.currentPage) {
+          book?.classList.remove('reader__book--preparing');
+        }
+      }).catch(() => {});
     }, 100);
   }
 
@@ -418,11 +429,11 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
     const containerEl = this.flipbookContainer?.nativeElement;
     if (!containerEl) return;
 
-    const radius = 2;
+    const radius = this.isSpreadMode ? 2 : 1;
     const firstVisible = this.isSpreadMode && centerPage > 1 && centerPage % 2 !== 0 ? centerPage - 1 : centerPage;
     const lastVisible = this.isSpreadMode && firstVisible > 1 ? firstVisible + 1 : firstVisible;
-    const start = Math.max(1, visibleOnly ? firstVisible : centerPage - radius);
-    const end = Math.min(this.totalPages, visibleOnly ? lastVisible : centerPage + radius);
+    const start = Math.max(1, visibleOnly ? firstVisible : firstVisible - radius);
+    const end = Math.min(this.totalPages, visibleOnly ? lastVisible : lastVisible + radius);
 
     const generation = this.generation;
     for (let p = start; p <= end; p++) {
@@ -430,30 +441,37 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
       if (this.pageImageUrlCache.has(p)) continue;
       let pending = this.pendingPages.get(p);
       if (!pending) {
-        pending = this.renderPdfPageToObjectUrl(p, this.pageFlipPageWidth).then(url => {
+        pending = this.renderPdfPageToObjectUrl(p, this.pageFlipPageWidth, visibleOnly).then(async url => {
           if (!url) return;
           if (this.destroyed || generation !== this.generation) { URL.revokeObjectURL(url); return; }
-          this.pageImageUrlCache.set(p, url);
           const img = containerEl.querySelector('img[data-page="' + p + '"]') as HTMLImageElement | null;
-          if (img) img.src = url;
+          if (img) {
+            img.src = url;
+            try { await img.decode?.(); } catch {
+              URL.revokeObjectURL(url);
+              throw new Error('Unable to decode the rendered page.');
+            }
+          }
+          if (generation !== this.generation) { URL.revokeObjectURL(url); return; }
+          this.pageImageUrlCache.set(p, url);
         }).finally(() => { if (generation === this.generation) this.pendingPages.delete(p); });
         this.pendingPages.set(p, pending);
       }
       await pending;
     }
-    if (generation !== this.generation) return;
+    if (generation !== this.generation || this.preparingTurn) return;
     for (const [page, url] of this.pageImageUrlCache) {
-      if (Math.abs(page - this.currentPage) <= 6) continue;
+      if (Math.abs(page - this.currentPage) <= 6 || (page >= start && page <= end)) continue;
       URL.revokeObjectURL(url);
       this.pageImageUrlCache.delete(page);
       containerEl.querySelector('img[data-page="' + page + '"]')?.removeAttribute('src');
     }
   }
 
-  private renderPdfPageToObjectUrl(pageNumber: number, targetWidth: number): Promise<string> {
+  private renderPdfPageToObjectUrl(pageNumber: number, targetWidth: number, requested = false): Promise<string> {
     const generation = this.generation;
     return this.renderQueue.run(() => {
-      if (this.destroyed || generation !== this.generation || Math.abs(pageNumber - this.currentPage) > 4) return Promise.resolve('');
+      if (this.destroyed || generation !== this.generation || (!requested && Math.abs(pageNumber - this.currentPage) > 4)) return Promise.resolve('');
       return this.rasterizePdfPage(pageNumber, targetWidth);
     });
   }
@@ -502,18 +520,44 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
     return this.isBrowser && (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
   }
 
+  private async turnWhenReady(page: number, turn: () => void): Promise<void> {
+    const book = this.pageFlip;
+    if (this.preparingTurn || (book.getState && book.getState() !== 'read')) return;
+    const generation = this.generation;
+    const currentPage = this.currentPage;
+    const container = this.flipbookContainer?.nativeElement;
+    this.preparingTurn = true;
+    container?.classList.add('reader__book--turn-requested');
+    try {
+      if (this.pdfDoc) await this.ensureFlipbookPagesRendered(page, true);
+      if (generation === this.generation && currentPage === this.currentPage &&
+          (!book.getState || book.getState() === 'read')) {
+        turn();
+        if (book.getState?.() === 'flipping') container?.classList.add('reader__book--preparing');
+      }
+    } catch {
+      // Keep the current spread readable. Another request can retry the destination.
+    } finally {
+      if (generation === this.generation) {
+        this.preparingTurn = false;
+        container?.classList.remove('reader__book--turn-requested');
+      }
+    }
+  }
+
   nextPage() {
     if (this.textView) {
       this.jumpToPage(this.textPage + 1);
       return;
     }
     if (!this.canGoNext) return;
-    const turn = this.prefersReducedMotion() ? 'turnToNextPage' : 'flipNext';
-    if (this.pageFlip?.[turn]) {
-      try {
+    if (this.pageFlip) {
+      const step = this.isSpreadMode && this.currentPage > 1 ? 2 : 1;
+      void this.turnWhenReady(this.currentPage + step, () => {
+        const turn = this.prefersReducedMotion() ? 'turnToNextPage' : 'flipNext';
         this.pageFlip[turn]();
-        return;
-      } catch {}
+      });
+      return;
     }
     void this.initFlipbook();
   }
@@ -524,12 +568,13 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
     if (!this.canGoPrev) return;
-    const turn = this.prefersReducedMotion() ? 'turnToPrevPage' : 'flipPrev';
-    if (this.pageFlip?.[turn]) {
-      try {
+    if (this.pageFlip) {
+      const step = this.isSpreadMode && this.currentPage > 2 ? 2 : 1;
+      void this.turnWhenReady(this.currentPage - step, () => {
+        const turn = this.prefersReducedMotion() ? 'turnToPrevPage' : 'flipPrev';
         this.pageFlip[turn]();
-        return;
-      } catch {}
+      });
+      return;
     }
     void this.initFlipbook();
   }
@@ -545,12 +590,9 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
-    const turn = this.prefersReducedMotion() ? 'turnToPage' : 'flip';
-    if (this.pageFlip?.[turn]) {
-      try {
-        this.pageFlip[turn](page - 1);
-        return;
-      } catch {}
+    if (this.pageFlip) {
+      void this.turnWhenReady(page, () => this.pageFlip.turnToPage(page - 1));
+      return;
     }
 
     void this.initFlipbook();
