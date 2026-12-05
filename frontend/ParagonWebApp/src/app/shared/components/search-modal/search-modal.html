@@ -2,14 +2,14 @@
   <section #dialogPanel class="paragon-modal search-dialog" role="dialog" aria-modal="true"
     aria-labelledby="search-dialog-title" aria-describedby="search-dialog-description"
     (click)="$event.stopPropagation()">
-    <header class="paragon-modal-header paragon-modal-header--navy search-header">
+    <header class="search-header">
       <div class="search-heading">
-        <h2 id="search-dialog-title">Find your next article</h2>
+        <h2 id="search-dialog-title">Search Paragon</h2>
         <button type="button" class="paragon-modal-close icon-button close-search" (click)="closeModal()" aria-label="Close search">
           <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
         </button>
       </div>
-      <p id="search-dialog-description">Search reporting, perspectives, categories, and contributors.</p>
+      <p id="search-dialog-description">Explore campus reporting and perspectives from the Paragon archive.</p>
       <div class="search-field">
         <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
         <input #searchInput type="search" inputmode="search" autocomplete="off" enterkeyhint="search"
@@ -66,8 +66,8 @@
             <p>Try a broader keyword, check the spelling, or browse a category.</p>
             <button type="button" class="text-button" (click)="clearSearch()">Back to browse</button>
           </div>
-          <div *ngIf="!hasSearched && !isFeedLoading" class="story-list">
-            <ng-container *ngFor="let article of recentArticles()" [ngTemplateOutlet]="story" [ngTemplateOutletContext]="{ $implicit: article, showExcerpt: false }"/>
+          <div *ngIf="!hasSearched && !isFeedLoading" class="story-list story-grid">
+            <ng-container *ngFor="let article of recentArticles(); first as isLead" [ngTemplateOutlet]="story" [ngTemplateOutletContext]="{ $implicit: article, showExcerpt: isLead, isLead: isLead }"/>
             <p *ngIf="!recentArticles().length" class="browse-status">{{ feedError ? 'Recent articles are unavailable.' : 'No recent articles to show. Search the archive above.' }}</p>
           </div>
         </ng-container>
@@ -81,8 +81,8 @@
   </section>
 </div>
 
-<ng-template #story let-article let-showExcerpt="showExcerpt">
-  <button type="button" class="story-row" (click)="openArticle(article)">
+<ng-template #story let-article let-showExcerpt="showExcerpt" let-isLead="isLead">
+  <button type="button" class="story-row" [class.story-lead]="isLead" (click)="openArticle(article)">
     <div class="story-copy">
       <p class="story-meta"><span>{{ article.category }}</span><time [attr.datetime]="(article.publishedAt || article.createdAt) | date:'yyyy-MM-dd'">{{ article.publishedAt || article.createdAt | date:'MMM d, y' }}</time></p>
       <h4>{{ article.title }}</h4>
