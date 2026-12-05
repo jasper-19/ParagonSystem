@@ -4,8 +4,11 @@
   --issue-gold: #f4b400;
   --issue-muted: #53536c;
   --issue-rule: #dcdce3;
+  --issue-paper: #f8f6f1;
+  --issue-gap: clamp(.875rem, 2vw, 1.5rem);
+  --issue-radius: 1rem;
   color: var(--issue-ink);
-  background: #fff;
+  background: var(--issue-paper);
   font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
   padding-block: 3.5rem 5rem;
 }
@@ -21,15 +24,15 @@ a, button { -webkit-tap-highlight-color: rgb(244 180 0 / .2); }
 .issues-header h1 { font-size: clamp(2.5rem, 5vw, 4.25rem); line-height: 1.1; letter-spacing: -.035em; font-weight: 700; }
 .issues-header > div > p { max-width: 60ch; margin-top: 1.25rem; color: var(--issue-muted); font-size: .9375rem; line-height: 1.75; }
 .issues-count { flex-shrink: 0; color: var(--issue-muted); font-size: .75rem; line-height: 1.75; font-variant-numeric: tabular-nums; }
-.issues-browse { display: flex; align-items: center; gap: 2rem; padding-block: .75rem; border-bottom: 1px solid var(--issue-rule); }
+.issues-browse { display: flex; align-items: center; gap: 1rem; margin-block: var(--issue-gap); padding: .625rem 1rem; background: white; border: 1px solid var(--issue-rule); border-radius: var(--issue-radius); }
 .issues-browse-label { font-size: .75rem; font-weight: 600; flex-shrink: 0; }
-.issues-filters { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; }
-.issues-filters button { min-height: 44px; min-width: 44px; padding: .625rem .25rem; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--issue-muted); font-size: .8125rem; }
+.issues-filters { display: flex; flex-wrap: wrap; gap: .375rem; }
+.issues-filters button { min-height: 44px; min-width: 44px; padding: .5rem .75rem; border: 1px solid transparent; border-radius: .625rem; background: transparent; color: var(--issue-muted); font-size: .8125rem; }
 @media (hover: hover) {
   .issues-filters button:not(.is-active):hover { color: var(--issue-ink); background: #fff9e6; border-bottom-color: var(--issue-gold); }
 }
-.issues-filters button.is-active { color: var(--issue-ink); border-bottom-color: var(--issue-gold); font-weight: 600; }
-.issue-feature { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); gap: clamp(2rem, 5vw, 4.5rem); align-items: center; padding-block: 3rem; }
+.issues-filters button.is-active { color: white; background: var(--issue-ink); font-weight: 600; }
+.issue-feature { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr); gap: var(--issue-gap); margin-bottom: clamp(1.5rem, 4vw, 3rem); }
 .issue-cover {
   --paper-depth: 2px;
   --cover-roll: -2deg;
@@ -73,7 +76,8 @@ a, button { -webkit-tap-highlight-color: rgb(244 180 0 / .2); }
   --cover-pitch: 8deg;
   --cover-yaw: -10deg;
   height: clamp(24rem, 37vw, 31rem);
-  background: transparent;
+  background: radial-gradient(ellipse at 38% 28%, #fff8e8, #e8dcc8);
+  border-radius: var(--issue-radius);
 }
 .issue-feature-cover:has(.issue-cover-object)::before {
   content: "";
@@ -144,7 +148,7 @@ a, button { -webkit-tap-highlight-color: rgb(244 180 0 / .2); }
 }
 .issue-feature-cover[data-format="Literary Folio"] img { border-radius: 2% 0 0 2%; }
 .issue-cover-fallback { padding: 1rem; color: var(--issue-muted); font-size: .8125rem; line-height: 1.6; text-align: center; }
-.issue-feature-copy { min-width: 0; }
+.issue-feature-copy { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: clamp(1.25rem, 4vw, 3rem); background: white; border: 1px solid var(--issue-rule); border-radius: var(--issue-radius); }
 .issue-feature h2 { font-size: clamp(2rem, 3.5vw, 3rem); line-height: 1.14; letter-spacing: -.025em; }
 @media (hover: hover) {
   :is(h2, h4) a:hover { text-decoration: underline; text-decoration-color: var(--issue-gold); text-decoration-thickness: 2px; text-underline-offset: .15em; }
@@ -155,7 +159,7 @@ a, button { -webkit-tap-highlight-color: rgb(244 180 0 / .2); }
 .issue-description { max-width: 65ch; margin-top: 1.25rem; color: var(--issue-muted); font-size: .9375rem; line-height: 1.85; overflow-wrap: anywhere; }
 .issue-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1.5rem; margin-top: 1.75rem; }
 .issue-actions svg { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.issue-button { display: inline-flex; align-items: center; justify-content: center; gap: 1.25rem; min-height: 48px; padding: .75rem 1.25rem; background: var(--issue-ink); border: 1px solid var(--issue-ink); color: white; font-size: .8125rem; font-weight: 600; line-height: 1.5; text-align: center; }
+.issue-button { display: inline-flex; align-items: center; justify-content: center; gap: 1.25rem; min-height: 48px; padding: .75rem 1.25rem; background: var(--issue-ink); border: 1px solid var(--issue-ink); border-radius: .625rem; color: white; font-size: .8125rem; font-weight: 600; line-height: 1.5; text-align: center; }
 @media (hover: hover) {
   .issue-button:hover { background: var(--issue-gold); border-color: var(--issue-gold); color: var(--issue-ink); }
 }
@@ -167,13 +171,13 @@ a, button { -webkit-tap-highlight-color: rgb(244 180 0 / .2); }
 }
 .issue-catalog { padding-top: 2.5rem; border-top: 1px solid var(--issue-ink); }
 .issue-catalog > h2 { font-size: 2rem; line-height: 1.2; font-weight: 400; }
-.issue-year { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: 2.5rem; margin-top: 2rem; }
+.issue-year { display: grid; gap: 1rem; margin-top: 2rem; }
 .issue-year + .issue-year { padding-top: 2.5rem; border-top: 1px solid var(--issue-rule); }
 .issue-year h3 { font-size: 1.5rem; line-height: 1.35; font-weight: 400; font-variant-numeric: tabular-nums; }
 .issue-year h3 > span { display: block; margin-bottom: .5rem; color: var(--issue-muted); font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; font-size: .75rem; }
-.issue-row { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: 1.75rem; align-items: start; }
-.issue-row + .issue-row { margin-top: 2rem; padding-top: 2rem; border-top: 1px solid var(--issue-rule); }
-.issue-row-cover { aspect-ratio: 3 / 4; }
+.issue-year-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--issue-gap); }
+.issue-row { display: grid; grid-template-columns: clamp(6rem, 11vw, 9rem) minmax(0, 1fr); gap: 1.25rem; align-items: start; min-width: 0; padding: clamp(.875rem, 2vw, 1.375rem); background: white; border: 1px solid var(--issue-rule); border-radius: var(--issue-radius); }
+.issue-row-cover { aspect-ratio: 3 / 4; border-radius: .5rem; }
 .issue-row-cover[data-format="Tabloid"] { --cover-roll: -3deg; --paper-edge: #dbd4c7; }
 .issue-row-cover[data-format="Newsletter"] { --cover-roll: -1deg; }
 .issue-row-cover[data-format="Literary Folio"] { --paper-depth: 3px; }
@@ -188,14 +192,12 @@ a, button { -webkit-tap-highlight-color: rgb(244 180 0 / .2); }
 .issues-state .issue-button { margin-top: .5rem; }
 @media (max-width: 1023px) {
   .issues-header { align-items: start; flex-direction: column; gap: 1rem; }
-  .issue-feature { gap: 2rem; }
   .issue-feature-cover { height: 25rem; }
-  .issue-year { grid-template-columns: 10rem minmax(0, 1fr); gap: 2rem; }
   .issue-row { grid-template-columns: 6.5rem minmax(0, 1fr); gap: 1.25rem; }
 }
 @media (max-width: 767px) {
   .issues-page { padding-block: 2.5rem 3rem; }
-  .issue-feature { grid-template-columns: minmax(0, 1fr); padding-block: 2rem; }
+  .issue-feature { grid-template-columns: minmax(0, 1fr); }
   .issue-feature-cover { height: auto; min-height: 18rem; aspect-ratio: 4 / 3; }
   .issue-feature-cover[data-format] {
     --cover-width: 80cqw;
@@ -211,7 +213,7 @@ a, button { -webkit-tap-highlight-color: rgb(244 180 0 / .2); }
   }
   .issue-feature h2 { font-size: clamp(2rem, 5vw, 2.75rem); }
   .issue-feature-copy .issue-description { max-width: 65ch; }
-  .issue-year { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  .issue-year-list { grid-template-columns: minmax(0, 1fr); }
   .issue-year h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem 1rem; }
   .issue-year h3 > span { margin: 0; }
   .issue-catalog { padding-top: 2rem; }
@@ -219,8 +221,7 @@ a, button { -webkit-tap-highlight-color: rgb(244 180 0 / .2); }
 @media (max-width: 479px) {
   .issues-shell { width: calc(100% - 2rem); }
   .issues-header { padding-bottom: 1.5rem; }
-  .issues-browse { align-items: start; flex-direction: column; gap: .25rem; padding-block: 1rem .5rem; }
-  .issues-filters { column-gap: .75rem; }
+  .issues-browse { align-items: start; flex-direction: column; gap: .375rem; }
   .issues-filters button { font-size: .75rem; }
   .issue-feature-cover { aspect-ratio: 1; }
   .issue-row-cover[data-format] { --cover-roll: 0deg; }
