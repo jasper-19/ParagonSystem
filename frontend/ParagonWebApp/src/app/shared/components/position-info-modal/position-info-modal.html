@@ -1,8 +1,35 @@
 <ng-container *ngIf="isOpen() && position() as pos">
   <div class="paragon-modal-backdrop role-backdrop" (click)="close()">
-    <section #dialogPanel class="paragon-modal role-dialog" role="dialog" aria-modal="true" [attr.aria-labelledby]="'position-modal-title-' + pos.id" tabindex="-1" (click)="$event.stopPropagation()">
-      <header class="paragon-modal-header paragon-modal-header--navy"><div><h3 [id]="'position-modal-title-' + pos.id">{{ pos.title }}</h3><p>{{ pos.department }}</p></div><button class="paragon-modal-close" type="button" (click)="close()" aria-label="Close role details"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
-      <div class="role-content"><p>{{ pos.description }}</p><section *ngIf="pos.subRoles?.length" aria-label="Specializations"><h4>Specializations</h4><dl><div *ngFor="let sub of pos.subRoles"><dt>{{ sub.name }}</dt><dd>{{ sub.description }}</dd></div></dl></section></div>
+    <section
+      #dialogPanel
+      class="paragon-modal role-dialog"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-labelledby]="'position-modal-title-' + pos.id"
+      tabindex="-1"
+      (click)="$event.stopPropagation()"
+    >
+      <header class="paragon-modal-header role-header">
+        <div class="role-heading">
+          <h3 [id]="'position-modal-title-' + pos.id">{{ pos.title }}</h3>
+          <p>{{ pos.department }}</p>
+        </div>
+        <button class="paragon-modal-close" type="button" (click)="close()" aria-label="Close role details">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <div class="role-content" role="region" aria-label="Role information" tabindex="0">
+        <p class="role-description">{{ pos.description }}</p>
+        <section *ngIf="pos.subRoles?.length" aria-labelledby="role-specializations-heading">
+          <h4 id="role-specializations-heading">Specializations</h4>
+          <dl>
+            <div class="role-specialization" *ngFor="let sub of pos.subRoles">
+              <dt>{{ sub.name }}</dt>
+              <dd>{{ sub.description }}</dd>
+            </div>
+          </dl>
+        </section>
+      </div>
     </section>
   </div>
 </ng-container>
