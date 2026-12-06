@@ -1385,7 +1385,7 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="assign-role-title"
-      class="paragon-modal relative flex max-h-[94dvh]
+      class="paragon-modal admin-dialog relative flex max-h-[94dvh]
             w-full max-w-2xl flex-col
             overflow-hidden bg-white
             shadow-2xl
@@ -1398,31 +1398,20 @@
 
       <!-- Modal Header -->
       <header
-        class="paragon-modal-header paragon-modal-header--navy relative z-10 shrink-0
-              bg-linear-to-br
-              from-[#000035]
-              via-[#001f5c]
-              to-[#000035]
-              px-4 py-4
-              sm:px-6 sm:py-5
-              lg:px-8"
+        class="paragon-modal-header relative z-10 shrink-0"
       >
 
         <div class="flex items-start justify-between gap-4">
 
           <!-- Title -->
           <div class="min-w-0 flex-1">
-            <h3
-              id="assign-role-title"
-              class="text-xl font-bold text-white
-                    sm:text-2xl"
-            >
+            <h3 id="assign-role-title">
               Assign Role
             </h3>
 
-            <p class="mt-1 text-sm text-white/70">
+            <p class="admin-dialog-subtitle mt-1 text-sm">
               Assigning
-              <span class="font-semibold text-white">
+              <span class="font-semibold">
                 {{ pendingApp.fullName }}
               </span>
             </p>
@@ -1433,17 +1422,7 @@
             #assignCloseButton
             type="button"
             (click)="closeAssignModal()"
-            class="paragon-modal-close inline-flex h-11 w-11 shrink-0
-                  items-center justify-center
-                  rounded-xl border border-white/10
-                  bg-white/10 text-white
-                  transition-colors
-                  hover:bg-white/20
-                  focus-visible:outline-none
-                  focus-visible:ring-2
-                  focus-visible:ring-[#F4B400]
-                  disabled:cursor-not-allowed
-                  disabled:opacity-50"
+            class="paragon-modal-close"
             aria-label="Close assign role dialog"
           >
             <svg
@@ -1799,7 +1778,7 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="edit-role-title"
-      class="paragon-modal relative flex max-h-[96dvh]
+      class="paragon-modal admin-dialog relative flex max-h-[96dvh]
              w-full max-w-5xl flex-col
              overflow-hidden bg-white
              shadow-2xl
@@ -1812,39 +1791,28 @@
 
       <!-- Modal Header -->
       <header
-        class="paragon-modal-header paragon-modal-header--navy relative z-10 shrink-0
-              bg-linear-to-br
-              from-[#000035]
-              via-[#001f5c]
-              to-[#000035]
-              px-4 py-4
-              sm:px-6 sm:py-5
-              lg:px-8"
+        class="paragon-modal-header relative z-10 shrink-0"
       >
         <div
           class="flex items-start
                 justify-between gap-4"
         >
           <div class="min-w-0">
-            <h3
-              id="edit-role-title"
-              class="text-xl font-bold
-                    text-white sm:text-2xl"
-            >
+            <h3 id="edit-role-title">
               Edit Staff Assignment
             </h3>
 
             <p
-              class="mt-1 text-sm
-                    leading-5 text-white/70"
+              class="admin-dialog-subtitle mt-1 text-sm
+                    leading-5"
             >
               Editing
-              <span class="font-semibold text-white">
+              <span class="font-semibold">
                 {{ editingMember.member.name }}
               </span>
             </p>
 
-            <p class="mt-1 text-xs text-white/50">
+            <p class="admin-dialog-subtitle mt-1 text-xs">
               {{ editingMember.sectionTitle }}
               <span class="mx-1">·</span>
               {{ editingMember.member.position }}
@@ -1856,17 +1824,7 @@
             type="button"
             (click)="closeEditModal()"
             [disabled]="editSubmitting"
-            class="paragon-modal-close inline-flex h-11 w-11 shrink-0
-                  items-center justify-center
-                  rounded-xl border border-white/10
-                  bg-white/10 text-white
-                  transition-colors
-                  hover:bg-white/20
-                  disabled:cursor-not-allowed
-                  disabled:opacity-50
-                  focus-visible:outline-none
-                  focus-visible:ring-2
-                  focus-visible:ring-[#F4B400]"
+            class="paragon-modal-close"
             aria-label="Close edit staff assignment dialog"
           >
             <svg
@@ -2670,7 +2628,7 @@
         role="dialog"
         aria-modal="true"
         aria-labelledby="assign-staff-title"
-        class="paragon-modal relative flex max-h-[94dvh]
+        class="paragon-modal admin-dialog relative flex max-h-[94dvh]
               w-full max-w-lg flex-col
               overflow-hidden bg-white
               shadow-2xl
@@ -2685,33 +2643,23 @@
 
       <!-- Modal Header -->
       <header
-        class="paragon-modal-header paragon-modal-header--navy relative z-10 shrink-0
-              bg-linear-to-br
-              from-[#000035]
-              via-[#001f5c]
-              to-[#000035]
-              px-4 py-4
-              sm:px-6 sm:py-5"
+        class="paragon-modal-header relative z-10 shrink-0"
       >
         <div
           class="flex items-start
                 justify-between gap-4"
         >
           <div class="min-w-0">
-            <h3
-              id="assign-staff-title"
-              class="text-xl font-bold
-                    text-white sm:text-2xl"
-            >
+            <h3 id="assign-staff-title">
               Add to Board
             </h3>
 
             <p
-              class="mt-1 text-sm
-                    leading-5 text-white/70"
+              class="admin-dialog-subtitle mt-1 text-sm
+                    leading-5"
             >
               Assigning
-              <span class="font-semibold text-white">
+              <span class="font-semibold">
                 {{ assigningStaff.fullName }}
               </span>
               to the current board.
@@ -2721,8 +2669,7 @@
               assigningStaff.assignedSection
             ) {
               <p
-                class="mt-1 text-xs
-                      text-white/50"
+                class="admin-dialog-subtitle mt-1 text-xs"
               >
                 Previously:
                 {{
@@ -2748,18 +2695,7 @@
             type="button"
             (click)="closeAssignStaffModal()"
             [disabled]="assignStaffSubmitting()"
-            disabled:cursor-not-allowed
-            disabled:opacity-50
-            class="paragon-modal-close inline-flex h-11 w-11
-                  shrink-0 items-center
-                  justify-center rounded-xl
-                  border border-white/10
-                  bg-white/10 text-white
-                  transition-colors
-                  hover:bg-white/20
-                  focus-visible:outline-none
-                  focus-visible:ring-2
-                  focus-visible:ring-[#F4B400]"
+            class="paragon-modal-close"
             aria-label="Close add to board dialog"
           >
             <svg
@@ -3185,7 +3121,7 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="new-board-title"
-      class="paragon-modal relative flex max-h-[94dvh]
+      class="paragon-modal admin-dialog relative flex max-h-[94dvh]
              w-full max-w-md flex-col
              overflow-hidden bg-white
              shadow-2xl
@@ -3198,30 +3134,20 @@
 
       <!-- Modal Header -->
       <header
-        class="paragon-modal-header paragon-modal-header--navy relative z-10 shrink-0
-              bg-linear-to-br
-              from-[#000035]
-              via-[#001f5c]
-              to-[#000035]
-              px-4 py-4
-              sm:px-6 sm:py-5"
+        class="paragon-modal-header relative z-10 shrink-0"
       >
         <div
           class="flex items-start
                 justify-between gap-4"
         >
           <div class="min-w-0">
-            <h3
-              id="new-board-title"
-              class="text-xl font-bold
-                    text-white sm:text-2xl"
-            >
+            <h3 id="new-board-title">
               New Editorial Board
             </h3>
 
             <p
-              class="mt-1 text-sm
-                    leading-5 text-white/70"
+              class="admin-dialog-subtitle mt-1 text-sm
+                    leading-5"
             >
               Set the academic year, adviser, and
               optional co-adviser for the new board.
@@ -3233,17 +3159,7 @@
             type="button"
             (click)="closeNewBoardModal()"
             [disabled]="newBoardSubmitting()"
-            class="paragon-modal-close inline-flex h-11 w-11 shrink-0
-                  items-center justify-center
-                  rounded-xl border border-white/10
-                  bg-white/10 text-white
-                  transition-colors
-                  hover:bg-white/20
-                  disabled:cursor-not-allowed
-                  disabled:opacity-50
-                  focus-visible:outline-none
-                  focus-visible:ring-2
-                  focus-visible:ring-[#F4B400]"
+            class="paragon-modal-close"
             aria-label="Close create board dialog"
           >
             <svg

@@ -1,9 +1,9 @@
 @if (isOpen) {
 <div class="paragon-modal-backdrop mp-backdrop" (mousedown)="onBackdropClick($event)">
-  <section #dialogContainer class="paragon-modal mp-dialog" role="dialog" aria-modal="true" [attr.aria-labelledby]="dialogTitleId" tabindex="-1" (keydown)="onDialogKeydown($event)">
-    <header class="paragon-modal-header paragon-modal-header--navy mp-header">
-      <div><h2 [id]="dialogTitleId">{{ title }}</h2><p>Choose an image for your publication, or upload a new one.</p></div>
-      <button type="button" class="paragon-modal-close mp-icon-button" aria-label="Close media picker" (click)="onClose()"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+  <section #dialogContainer class="paragon-modal admin-dialog mp-dialog" role="dialog" aria-modal="true" [attr.aria-labelledby]="dialogTitleId" tabindex="-1" (keydown)="onDialogKeydown($event)">
+    <header class="paragon-modal-header mp-header">
+      <div class="min-w-0"><h2 [id]="dialogTitleId">{{ title }}</h2><p class="admin-dialog-subtitle">Choose an image for your publication, or upload a new one.</p></div>
+      <button type="button" class="paragon-modal-close" aria-label="Close media picker" (click)="onClose()"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
     </header>
     <div class="mp-toolbar">
       <label class="mp-search"><span>Search library</span><div><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input #searchInput type="search" [ngModel]="searchTerm()" (ngModelChange)="onSearchChange($event)" placeholder="Search images by name" /></div></label>

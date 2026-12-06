@@ -6,17 +6,17 @@
   >
     <section
       #dialog
-      class="paragon-modal max-h-[calc(100dvh-1rem)] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-2xl bg-white shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl"
+      class="paragon-modal admin-dialog max-h-[calc(100dvh-1rem)] w-full max-w-xl overflow-y-auto overscroll-contain rounded-t-2xl bg-white shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl"
       role="dialog"
       aria-modal="true"
       aria-labelledby="create-admin-title"
       aria-describedby="create-admin-description"
       (click)="$event.stopPropagation()"
     >
-      <header class="paragon-modal-header paragon-modal-header--navy sticky top-0 z-10 flex items-start justify-between gap-4 p-5 sm:p-6">
+      <header class="paragon-modal-header sticky top-0 z-10 flex items-start justify-between gap-4">
         <div class="min-w-0">
-          <h3 id="create-admin-title" class="mt-2 text-xl font-bold">Add administrator</h3>
-          <p id="create-admin-description" class="mt-2 text-sm leading-6 text-white/65">
+          <h3 id="create-admin-title">Add administrator</h3>
+          <p id="create-admin-description" class="admin-dialog-subtitle mt-1 text-sm">
             Link a secure system account to an active editorial-board staff member.
           </p>
         </div>

@@ -15,7 +15,7 @@
     role="dialog"
     aria-modal="true"
     aria-labelledby="application-review-title"
-    class="paragon-modal application-review relative flex max-h-[94dvh]
+    class="paragon-modal admin-dialog application-review relative flex max-h-[94dvh]
            w-full max-w-3xl flex-col
            overflow-hidden bg-white
            shadow-2xl
@@ -26,42 +26,14 @@
     (keydown)="onDialogKeydown($event)"
   >
 
-      <!-- Header with Background -->
-      <header
-        class="paragon-modal-header paragon-modal-header--navy application-review__header relative z-10 shrink-0
-              bg-linear-to-br
-              from-[#000035]
-              via-[#001f5c]
-              to-[#000035]
-              px-4 py-4
-              sm:px-6 sm:py-5
-              lg:px-8 lg:py-6"
-      >
+      <header class="paragon-modal-header relative z-10 shrink-0">
 
         <div class="relative flex items-start justify-between gap-4">
           <div class="flex-1 min-w-0">
-            <h3
-              id="application-review-title"
-              class="text-xl font-bold text-white
-                    sm:text-2xl lg:text-3xl"
-            >
-              Application Review
-            </h3>
-
-            <div class="mt-2 flex flex-wrap items-center gap-2">
-
-              <div
-                class="inline-flex items-center gap-2 px-3 py-1 rounded-xl
-                       bg-white/10 text-slate-200 border border-white/10 backdrop-blur-sm"
-              >
-                <div class="w-1.5 h-1.5 bg-[#F4B400] rounded-full"></div>
-                <span class="text-sm font-medium">Status:</span>
-                <span class="text-sm font-semibold text-white">
-                  {{ statusLabel(app.status) }}
-                </span>
-              </div>
-
-            </div>
+            <h3 id="application-review-title">Application Review</h3>
+            <p class="admin-dialog-subtitle mt-1 text-sm">
+              Status: <strong class="font-semibold">{{ statusLabel(app.status) }}</strong>
+            </p>
           </div>
 
           <!-- Close Button -->
@@ -69,18 +41,10 @@
             #closeButton
             type="button"
             (click)="requestClose()"
-            class="paragon-modal-close inline-flex h-11 w-11 shrink-0
-                  items-center justify-center
-                  rounded-xl border border-white/10
-                  bg-white/10 text-white
-                  transition-colors
-                  hover:bg-white/20
-                  focus-visible:outline-none
-                  focus-visible:ring-2
-                  focus-visible:ring-[#F4B400]"
+            class="paragon-modal-close"
             aria-label="Close"
           >
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="2.5">
+            <svg aria-hidden="true" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.75">
               <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
             </svg>
           </button>

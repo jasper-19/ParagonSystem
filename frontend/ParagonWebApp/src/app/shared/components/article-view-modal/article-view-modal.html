@@ -1,6 +1,7 @@
 @if (loading || errorMessage || article) {
   <div class="paragon-modal-backdrop article-modal-backdrop" (click)="close.emit()">
     <div #modalPanel tabindex="-1" role="dialog" aria-modal="true" class="paragon-modal article-modal-panel"
+      [class.admin-dialog]="loading || !errorMessage"
       [attr.aria-labelledby]="loading ? 'article-modal-loading-title' : errorMessage ? 'article-modal-error-title' : 'article-modal-title'"
       [attr.aria-describedby]="errorMessage && !loading ? 'article-modal-error-message' : null"
       (click)="$event.stopPropagation()">

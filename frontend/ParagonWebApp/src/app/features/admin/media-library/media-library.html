@@ -285,7 +285,7 @@
       role="dialog"
       aria-modal="true"
       aria-labelledby="mobile-media-details-title"
-      class="paragon-modal media-details-dialog absolute inset-x-0 bottom-0 z-10
+      class="paragon-modal admin-dialog media-details-dialog absolute inset-x-0 bottom-0 z-10
              flex max-h-[90dvh] min-h-0
              flex-col overflow-hidden
              rounded-t-3xl bg-white
@@ -295,23 +295,17 @@
              sm:rounded-3xl"
     >
       <header
-        class="paragon-modal-header paragon-modal-header--navy flex shrink-0 items-center
-               justify-between gap-3
-               border-b border-slate-200
-               bg-[#000035] px-4 py-3"
+        class="paragon-modal-header flex shrink-0 items-start justify-between gap-3"
       >
         <div class="min-w-0">
           <h2
             id="mobile-media-details-title"
-            class="text-sm font-bold
-                   text-[#F4B400]"
           >
             File details
           </h2>
 
           <p
-            class="mt-0.5 truncate text-xs
-                   text-white/60"
+            class="admin-dialog-subtitle mt-1 truncate text-sm"
             [title]="selectedMedia()?.fileName"
           >
             {{ selectedMedia()?.fileName }}
@@ -322,13 +316,7 @@
           #mobileDetailsCloseButton
           type="button"
           (click)="closeDetailsPanel()"
-          class="paragon-modal-close inline-flex h-11 w-11 shrink-0
-                 items-center justify-center
-                 rounded-xl text-white
-                 transition hover:bg-white/10
-                 focus-visible:outline-none
-                 focus-visible:ring-2
-                 focus-visible:ring-[#F4B400]"
+          class="paragon-modal-close"
           aria-label="Close media details"
         >
           <svg

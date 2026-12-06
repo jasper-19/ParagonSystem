@@ -3,15 +3,11 @@
   padding: 16px; caret-color: #000035;
   ::selection { color: #000035; background: #f4b400; }
   [role='dialog'] { max-height: calc(100dvh - 32px); scrollbar-width: thin; scrollbar-color: #9199a9 #f2f4f7; }
-  header { padding: 22px 24px; }
-  h3 { margin: 0; font-size: 22px; font-weight: 600; line-height: 1.3; letter-spacing: -.015em; }
-  header p { margin-top: 6px; color: #d2d2df; font-size: 13px; line-height: 1.6; max-width: 65ch; }
-  form { padding: 24px; }
+  form { padding: 24px var(--admin-dialog-gutter); }
   label { font-size: 13px; font-weight: 600; }
-  p { font-size: 12px; }
+  form p { font-size: 12px; }
   .text-slate-500 { color: #596477; }
   button { min-height: 44px; font-family: inherit; font-size: 13px; font-weight: 600; box-shadow: none; }
-  button:not(.paragon-modal-close) { border-radius: 4px; }
   button:disabled { opacity: .5; cursor: not-allowed; }
   button:not(.paragon-modal-close):focus-visible { outline: 2px solid #000035; outline-offset: 2px; box-shadow: none; }
   button[aria-label='Generate strong password'] { color: #795500; font-size: 12px; }
@@ -19,16 +15,22 @@
   input:focus, select:focus { border-color: #000035; outline: 2px solid #000035; outline-offset: 2px; box-shadow: none; }
   #temporary-password { font-family: ui-monospace, Consolas, monospace; }
   [role='alert'] { border-radius: 4px; }
-  form > div:last-child { position: sticky; bottom: 0; margin: 24px -24px -24px; padding: 16px 24px max(16px, env(safe-area-inset-bottom)); border-top-width: 1px; }
+  .paragon-modal-footer {
+    position: sticky;
+    bottom: 0;
+    margin: 24px calc(-1 * var(--admin-dialog-gutter)) -24px;
+    padding: 16px var(--admin-dialog-gutter) max(16px, env(safe-area-inset-bottom));
+    border-top-width: 1px;
+  }
 }
 @media (max-width: 639px) {
   .settings-user-overlay {
     padding: 8px; align-items: center;
     [role='dialog'] { max-height: calc(100dvh - 16px); --modal-mobile-radius: 16px; }
-    header, form { padding: 20px; }
+    form { padding-block: 20px; }
     input, select { font-size: 16px; }
     form > div:nth-child(3) > div:first-child { align-items: flex-start; flex-wrap: wrap; gap: 4px; }
     button[aria-label='Generate strong password'] { padding-left: 0; }
-    form > div:last-child { margin: 24px -20px -20px; padding: 16px 20px max(16px, env(safe-area-inset-bottom)); }
+    .paragon-modal-footer { margin-bottom: -20px; }
   }
 }

@@ -174,3 +174,60 @@
     --modal-mobile-radius: 14px;
   }
 }
+
+/* Admin dialogs share their chrome while each workflow owns its layout. */
+.paragon-modal.admin-dialog {
+  --admin-dialog-gutter: 1.5rem;
+  --admin-dialog-muted: #53536c;
+}
+
+.paragon-modal.admin-dialog > .paragon-modal-header {
+  padding: 1.25rem var(--admin-dialog-gutter);
+  box-shadow: inset 0 3px var(--modal-gold);
+}
+
+.paragon-modal.admin-dialog > .paragon-modal-header :is(h2, h3) {
+  margin: 0;
+  color: var(--modal-ink);
+  font-size: 1.375rem;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -.02em;
+  overflow-wrap: anywhere;
+}
+
+.paragon-modal.admin-dialog .admin-dialog-subtitle {
+  color: var(--admin-dialog-muted);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.paragon-modal.admin-dialog > .paragon-modal-header .paragon-modal-close {
+  margin: 0;
+  cursor: pointer;
+}
+
+.paragon-modal.admin-dialog > .paragon-modal-header .paragon-modal-close:disabled {
+  cursor: not-allowed;
+  opacity: .5;
+  background: var(--close-surface);
+}
+
+.paragon-modal.admin-dialog .paragon-modal-footer :is(button, a) {
+  min-height: 2.75rem;
+  border-radius: .5rem;
+}
+
+@media (max-width: 639px) {
+  .paragon-modal.admin-dialog {
+    --admin-dialog-gutter: 1rem;
+  }
+
+  .paragon-modal.admin-dialog > .paragon-modal-header {
+    padding-block: 1rem;
+  }
+
+  .paragon-modal.admin-dialog > .paragon-modal-header :is(h2, h3) {
+    font-size: 1.25rem;
+  }
+}
