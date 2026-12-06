@@ -105,21 +105,43 @@ describe('SpecialIssueReader lifecycle and navigation', () => {
     } as unknown as PointerEvent);
     vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true }));
     try {
-      reader.startReducedMotionDrag(event(200, 150));
-      reader.finishReducedMotionDrag(event(130, 155));
-      reader.startReducedMotionDrag(event(100, 150));
-      reader.finishReducedMotionDrag(event(180, 155));
-      reader.startReducedMotionDrag(event(200, 150));
-      reader.finishReducedMotionDrag(event(170, 250));
-      reader.startReducedMotionDrag(event(200, 150));
-      reader.cancelReducedMotionDrag(event(180, 155));
-      reader.finishReducedMotionDrag(event(130, 155));
+      reader.startPageDrag(event(200, 150));
+      reader.finishPageDrag(event(130, 155));
+      reader.startPageDrag(event(100, 150));
+      reader.finishPageDrag(event(180, 155));
+      reader.startPageDrag(event(200, 150));
+      reader.finishPageDrag(event(170, 250));
+      reader.startPageDrag(event(200, 150));
+      reader.cancelPageDrag(event(180, 155));
+      reader.finishPageDrag(event(130, 155));
       expect(turnToNextPage).toHaveBeenCalledOnce();
       expect(turnToPrevPage).toHaveBeenCalledOnce();
       expect(flipNext).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+  it('animates deliberate touch swipes and ignores taps, diagonal scrolls, and standard mouse gestures', () => {
+    const flipNext = vi.fn();
+    (reader as any).pageFlip = { flipNext };
+    reader.totalPages = 6;
+    const book = document.createElement('div');
+    reader.flipbookContainer = new ElementRef(book);
+    vi.spyOn(book, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 400));
+    const event = (x: number, y: number, pointerType = 'touch') => ({
+      clientX: x, clientY: y, pointerType, isPrimary: true, button: 0, pointerId: 1,
+      preventDefault: vi.fn(), currentTarget: { setPointerCapture: vi.fn() },
+    } as unknown as PointerEvent);
+    reader.startPageDrag(event(200, 150));
+    reader.finishPageDrag(event(200, 150));
+    reader.startPageDrag(event(200, 150));
+    reader.finishPageDrag(event(160, 200));
+    reader.startPageDrag(event(200, 150, 'mouse'));
+    reader.finishPageDrag(event(140, 150, 'mouse'));
+    expect(flipNext).not.toHaveBeenCalled();
+    reader.startPageDrag(event(200, 150));
+    reader.finishPageDrag(event(140, 155));
+    expect(flipNext).toHaveBeenCalledOnce();
   });
   it('uses one-based page numbers for valid jumps and rejects out-of-range values', () => {
     const turnToPage = vi.fn();

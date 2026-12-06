@@ -95,7 +95,8 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
   private loadingTask?: pdfjsLib.PDFDocumentLoadingTask;
   private generation = 0;
   private preparingTurn = false;
-  private reducedMotionDrag?: { pointerId: number; x: number; y: number; generation: number; page: number };
+  private pageDrag?: { pointerId: number; x: number; y: number; generation: number; page: number };
+  private readonly ignoreNativeTouch = (event: TouchEvent): void => event.stopPropagation();
   private initialization = 0;
   private readonly renderQueue = new PdfRenderQueue(2);
   private pendingPages = new Map<number, Promise<void>>();
@@ -190,6 +191,10 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
    */
   ngAfterViewInit(): void {
     if (!this.isBrowser) return;
+    // Keep PageFlip's window-level touch handlers out of stage gestures.
+    for (const type of ['touchstart', 'touchmove', 'touchend'] as const) {
+      this.readerContainer?.nativeElement.addEventListener(type, this.ignoreNativeTouch, { capture: true, passive: true });
+    }
     this.cornerPreviewMedia = window.matchMedia?.('(any-hover: hover) and (any-pointer: fine)');
     this.reducedMotionMedia = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     this.cornerPreviewMedia?.addEventListener('change', this.updateCornerPreview);
@@ -200,6 +205,9 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    for (const type of ['touchstart', 'touchmove', 'touchend'] as const) {
+      this.readerContainer?.nativeElement.removeEventListener(type, this.ignoreNativeTouch, true);
+    }
     this.cornerPreviewMedia?.removeEventListener('change', this.updateCornerPreview);
     this.reducedMotionMedia?.removeEventListener('change', this.onReducedMotionChange);
     this.destroyed = true;
@@ -333,6 +341,11 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
     containerEl.replaceChildren();
     // PageFlip.destroy removes its root; retain the Angular-owned container.
     const bookRoot = document.createElement('div');
+    // Keep compatibility mouse events out of the native PageFlip drag handler.
+    bookRoot.addEventListener('mousedown', event => {
+      if ((event as MouseEvent & { sourceCapabilities?: { firesTouchEvents: boolean } })
+        .sourceCapabilities?.firesTouchEvents) event.stopPropagation();
+    }, { capture: true });
     // Let touch/mouse scroll the enlarged pages; controls still turn pages.
     bookRoot.style.pointerEvents = this.zoom > 1 ? 'none' : '';
     containerEl.appendChild(bookRoot);
@@ -556,33 +569,35 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private readonly onReducedMotionChange = (): void => {
-    this.reducedMotionDrag = undefined;
+    this.pageDrag = undefined;
     this.updateCornerPreview();
     this.cdr.markForCheck();
   };
 
-  startReducedMotionDrag(event: PointerEvent): void {
-    if (!this.prefersReducedMotion() || this.zoom !== 1 || !event.isPrimary || event.button !== 0 ||
+  startPageDrag(event: PointerEvent): void {
+    const touch = event.pointerType === 'touch';
+    if ((!touch && !this.prefersReducedMotion()) || this.zoom !== 1 || !event.isPrimary || event.button !== 0 ||
         this.navigationUnavailable || this.textView || !this.pageFlip || this.preparingTurn) return;
     const book = this.flipbookContainer?.nativeElement;
     if (!book || book.classList.contains('reader__book--preparing')) return;
     const bounds = book.getBoundingClientRect();
     if (event.clientX < bounds.left || event.clientX > bounds.right ||
         event.clientY < bounds.top || event.clientY > bounds.bottom) return;
+    if (touch) event.preventDefault(); // Suppress compatibility mouse events without blocking vertical scrolling.
 
-    this.reducedMotionDrag = {
+    this.pageDrag = {
       pointerId: event.pointerId, x: event.clientX, y: event.clientY,
       generation: this.generation, page: this.currentPage,
     };
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
   }
 
-  finishReducedMotionDrag(event: PointerEvent): void {
-    const drag = this.reducedMotionDrag;
+  finishPageDrag(event: PointerEvent): void {
+    const drag = this.pageDrag;
     if (!drag || drag.pointerId !== event.pointerId) return;
-    this.reducedMotionDrag = undefined;
+    this.pageDrag = undefined;
     if (drag.generation !== this.generation || drag.page !== this.currentPage ||
-        !this.prefersReducedMotion() || this.zoom !== 1 ||
+        (event.pointerType !== 'touch' && !this.prefersReducedMotion()) || this.zoom !== 1 ||
         this.textView || this.navigationUnavailable) return;
 
     const horizontal = event.clientX - drag.x;
@@ -592,8 +607,8 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
     else this.prevPage();
   }
 
-  cancelReducedMotionDrag(event: PointerEvent): void {
-    if (this.reducedMotionDrag?.pointerId === event.pointerId) this.reducedMotionDrag = undefined;
+  cancelPageDrag(event: PointerEvent): void {
+    if (this.pageDrag?.pointerId === event.pointerId) this.pageDrag = undefined;
   }
 
   private readonly updateCornerPreview = (): void => {

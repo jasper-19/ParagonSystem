@@ -36,8 +36,8 @@
         </div>
       }
       <div #readerContainer [style.display]="errorMessage || textView ? 'none' : null" class="reader__stage" [class.reader__stage--zoomed]="zoom > 1" [class.reader__stage--instant-turn]="prefersReducedMotion()" role="region" aria-label="Publication pages" [attr.aria-busy]="isLoading"
-        (pointerdown)="startReducedMotionDrag($event)" (pointerup)="finishReducedMotionDrag($event)"
-        (pointercancel)="cancelReducedMotionDrag($event)" (lostpointercapture)="cancelReducedMotionDrag($event)">
+        (pointerdown)="startPageDrag($event)" (pointerup)="finishPageDrag($event)"
+        (pointercancel)="cancelPageDrag($event)" (lostpointercapture)="cancelPageDrag($event)">
         <div class="reader__book-wrap"><div #flipbookContainer class="reader__book"></div></div>
         @if (isLoading) {
           <div class="reader__state">
