@@ -27,6 +27,21 @@
       }
       @if (pdfDoc && !isLoading && !errorMessage) {
         <div class="reader__view-control">
+          @if (!textView) {
+            <label class="reader__view-option">Layout
+              <select class="reader__page-button" [value]="readerLayout" (change)="setReaderLayout($any($event.target).value)">
+                <option value="auto">Auto</option>
+                <option value="spread" [disabled]="totalPages < 2">Spread</option>
+                <option value="single">Single page</option>
+              </select>
+            </label>
+            <label class="reader__view-option">Fit
+              <select class="reader__page-button" [value]="readerFit" (change)="setReaderFit($any($event.target).value)">
+                <option value="whole">Whole view</option>
+                <option value="width">Fit width</option>
+              </select>
+            </label>
+          }
           <button type="button" class="reader__page-button" (click)="toggleTextView()"
             [attr.aria-pressed]="textView">Text view</button>
           @if (!textView) {
@@ -35,24 +50,6 @@
           }
         </div>
       }
-      <div #readerContainer [style.display]="errorMessage || textView ? 'none' : null" class="reader__stage" [class.reader__stage--zoomed]="zoom > 1" [class.reader__stage--instant-turn]="prefersReducedMotion()" role="region" aria-label="Publication pages" [attr.aria-busy]="isLoading"
-        (pointerdown)="startPageDrag($event)" (pointerup)="finishPageDrag($event)"
-        (pointercancel)="cancelPageDrag($event)" (lostpointercapture)="cancelPageDrag($event)">
-        <div class="reader__book-wrap"><div #flipbookContainer class="reader__book"></div></div>
-        @if (isLoading) {
-          <div class="reader__state">
-            <app-page-loader variant="public" mode="inline" [inverse]="true" label="Loading publication..." skeleton="reader" />
-          </div>
-        } @else if (visualRenderError || !flipbookAvailable) {
-          <div class="reader__state" role="alert">
-            <h2>Publication viewer unavailable</h2>
-            <p>{{ visualRenderError || 'The visual reader could not be started.' }} Try Text view or open the PDF.</p>
-            @if (issue?.pdfUrl) {
-              <a [href]="issue?.pdfUrl" target="_blank" rel="noopener noreferrer">Open PDF <span class="reader__sr-only">(opens in a new tab)</span></a>
-            }
-          </div>
-        }
-      </div>
       <div [style.display]="errorMessage ? 'none' : null" class="reader__toolbar" role="group" aria-label="Reader controls">
         <div class="reader__navigation">
           <button type="button" class="reader__page-button" (click)="prevPage()"
@@ -85,6 +82,24 @@
           </svg><span>{{ isFullscreen ? 'Exit fullscreen' : 'Fullscreen' }}</span>
         </button>
       </div>
+      <div #readerContainer [style.display]="errorMessage || textView ? 'none' : null" class="reader__stage" [class.reader__stage--zoomed]="scrollableStage" [class.reader__stage--instant-turn]="prefersReducedMotion()" role="region" aria-label="Publication pages" [attr.tabindex]="scrollableStage ? 0 : null" [attr.aria-busy]="isLoading"
+        (pointerdown)="startPageDrag($event)" (pointerup)="finishPageDrag($event)"
+        (pointercancel)="cancelPageDrag($event)" (lostpointercapture)="cancelPageDrag($event)">
+        <div class="reader__book-wrap"><div #flipbookContainer class="reader__book"></div></div>
+        @if (isLoading) {
+          <div class="reader__state">
+            <app-page-loader variant="public" mode="inline" [inverse]="true" label="Loading publication..." skeleton="reader" />
+          </div>
+        } @else if (visualRenderError || !flipbookAvailable) {
+          <div class="reader__state" role="alert">
+            <h2>Publication viewer unavailable</h2>
+            <p>{{ visualRenderError || 'The visual reader could not be started.' }} Try Text view or open the PDF.</p>
+            @if (issue?.pdfUrl) {
+              <a [href]="issue?.pdfUrl" target="_blank" rel="noopener noreferrer">Open PDF <span class="reader__sr-only">(opens in a new tab)</span></a>
+            }
+          </div>
+        }
+      </div>
       @if (textView) {
         <section class="reader__text" tabindex="0" aria-labelledby="publication-page-text">
           <h2 id="publication-page-text">Page {{ textPage }} text</h2>
@@ -109,7 +124,7 @@
       }
     </div>
     @if (!textView) {
-      <p class="reader__help">Use the controls or arrow keys to turn pages<span class="reader__gesture-hint">. At 100%, you can also drag or swipe</span>. When zoomed in, scroll to explore the page.</p>
+      <p class="reader__help">Use the controls or arrow keys to turn pages.@if (scrollableStage) { Scroll within the reader to explore the full view. } @else { <span class="reader__gesture-hint"> You can also drag or swipe.</span> }</p>
     }
   </div>
 </main>

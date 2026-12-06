@@ -25,6 +25,8 @@ import { ownPageFlipAnimation } from "./page-flip-lifecycle";
 import { PdfRenderQueue } from "./pdf-render-queue";
 
 type PageText = Awaited<ReturnType<pdfjsLib.PDFPageProxy['getTextContent']>>;
+type ReaderLayout = 'auto' | 'spread' | 'single';
+type ReaderFit = 'whole' | 'width';
 
 @Component({
   selector: 'app-special-issues-reader',
@@ -74,7 +76,10 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
 
   // Layout
   isSpreadMode = true;
-  readonly SPREAD_BREAKPOINT = 1024;
+  readerLayout: ReaderLayout = 'auto';
+  private fitPreference: ReaderFit | null = null;
+  private selectedPage: number | null = null;
+  private pageExceedsStage = false;
 
   isLoading = false;
   zoom = 1;
@@ -167,6 +172,7 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
 
             this.totalPages = this.pdfDoc.numPages;
             this.currentPage = 1;
+            this.selectedPage = null;
 
             await this.tryInitialRender();
           } catch (err) {
@@ -200,7 +206,6 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
     this.cornerPreviewMedia?.addEventListener('change', this.updateCornerPreview);
     this.reducedMotionMedia?.addEventListener('change', this.onReducedMotionChange);
     this.viewReady = true;
-    this.updateLayoutMode();
     this.tryInitialRender();
   }
 
@@ -221,13 +226,26 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
   }
 
 
-  /**
-   * Update layout mode (spread or single page) based on window width
-   */
-  private updateLayoutMode() {
-    if (!this.isBrowser) return;
-    const width = window.innerWidth;
-    this.isSpreadMode = width >= this.SPREAD_BREAKPOINT;
+  get readerFit(): ReaderFit {
+    return this.fitPreference ?? (this.issue?.type === 'Tabloid' ? 'width' : 'whole');
+  }
+
+  get scrollableStage(): boolean {
+    return this.readerFit === 'width' || this.zoom > 1;
+  }
+
+  setReaderLayout(layout: ReaderLayout): void {
+    if (layout === this.readerLayout) return;
+    this.readerLayout = layout;
+    void this.tryInitialRender();
+  }
+
+  setReaderFit(fit: ReaderFit): void {
+    if (fit === this.readerFit) return;
+    this.fitPreference = fit;
+    this.zoom = 1;
+    this.cdr.detectChanges();
+    void this.tryInitialRender();
   }
 
 
@@ -289,6 +307,9 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
     if (typeof document === 'undefined') return;
     const containerEl = this.flipbookContainer?.nativeElement;
     if (!containerEl) return;
+    const stage = this.readerContainer?.nativeElement;
+    const previousLeft = stage?.scrollLeft ?? 0;
+    const previousTop = stage?.scrollTop ?? 0;
 
     // Load PageFlip dynamically.
     let PageFlipCtor: any;
@@ -309,28 +330,30 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
     this.visualRenderError = '';
     this.destroyFlipbook();
 
-    // Compute page size based on the first PDF page aspect ratio and container space.
-    const { width: containerWidth, height: containerHeight } = this.bookContainerSize();
-    const firstPage = await this.pdfDoc.getPage(1);
+    // PageFlip uses one leaf size. Use the first interior page so a differently
+    // sized cover does not set the dimensions for the whole publication.
+    const interiorPage = await this.pdfDoc.getPage(this.totalPages > 1 ? 2 : 1);
     if (this.destroyed || initialization !== this.initialization) return;
     const generation = this.generation;
-    const firstViewport = firstPage.getViewport({ scale: 1 });
-    const pageAspect = firstViewport.width / firstViewport.height;
-
-    const maxBookWidth = containerWidth;
-    const targetBookHeight = Math.floor(containerHeight * 0.95);
-
-    const targetPageWidth = Math.floor(maxBookWidth / (this.isSpreadMode ? 2 : 1));
-    let pageWidth = targetPageWidth;
-    let pageHeight = Math.floor(pageWidth / pageAspect);
-
-    if (pageHeight > targetBookHeight) {
-      pageHeight = targetBookHeight;
-      pageWidth = Math.floor(pageHeight * pageAspect);
-    }
+    const viewport = interiorPage.getViewport({ scale: 1 });
+    const pageAspect = viewport.width / viewport.height;
+    const { width: containerWidth, height: containerHeight } = this.bookContainerSize();
+    const fittedLeafWidth = Math.min(containerWidth / 2, containerHeight * pageAspect);
+    this.isSpreadMode = this.totalPages > 1 && (this.readerLayout === 'spread' ||
+      (this.readerLayout === 'auto' && pageAspect <= 1 &&
+        (this.readerFit === 'width' ? containerWidth / 2 : fittedLeafWidth) >= 320));
+    const selectedPage = this.selectedPage ?? this.currentPage;
+    this.selectedPage = selectedPage;
+    this.currentPage = this.firstPageInView(selectedPage);
+    const availableLeafWidth = containerWidth / (this.isSpreadMode ? 2 : 1);
+    const pageWidth = this.readerFit === 'width'
+      ? availableLeafWidth
+      : Math.min(availableLeafWidth, containerHeight * pageAspect);
+    const pageHeight = pageWidth / pageAspect;
 
     this.pageFlipPageWidth = Math.max(1, Math.floor(pageWidth * this.zoom));
     this.pageFlipPageHeight = Math.max(1, Math.floor(pageHeight * this.zoom));
+    this.pageExceedsStage = this.pageFlipPageHeight > containerHeight;
 
     // Constrain the measured book, not its centering wrapper. PageFlip otherwise
     // chooses a spread on wide, short screens even when single-page mode is set.
@@ -347,7 +370,7 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
         .sourceCapabilities?.firesTouchEvents) event.stopPropagation();
     }, { capture: true });
     // Let touch/mouse scroll the enlarged pages; controls still turn pages.
-    bookRoot.style.pointerEvents = this.zoom > 1 ? 'none' : '';
+    bookRoot.style.pointerEvents = this.zoom > 1 || this.pageExceedsStage ? 'none' : '';
     containerEl.appendChild(bookRoot);
     const pageElements: HTMLElement[] = [];
     for (let p = 1; p <= this.totalPages; p++) {
@@ -401,10 +424,9 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
           const pageNumber = Math.max(1, Math.min(this.totalPages, Number(pageIndex) + 1));
           this.ngZone.run(() => {
             // Keep currentPage aligned with spread label logic.
-            if (this.isSpreadMode && pageNumber > 1 && pageNumber % 2 !== 0) {
-              this.currentPage = pageNumber - 1;
-            } else {
-              this.currentPage = pageNumber;
+            this.currentPage = this.firstPageInView(pageNumber);
+            if (this.selectedPage === null || this.firstPageInView(this.selectedPage) !== this.currentPage) {
+              this.selectedPage = pageNumber;
             }
             void this.renderVisibleAndPrefetch(pageNumber).catch(() => {
               if (!this.destroyed && generation === this.generation) {
@@ -422,7 +444,13 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
     // Jump to current page and render initial surrounding pages.
     const initialPage = Math.max(1, Math.min(this.totalPages, this.currentPage));
     await this.renderVisibleAndPrefetch(initialPage);
-    if (!this.destroyed && generation === this.generation) this.cdr.detectChanges();
+    if (!this.destroyed && generation === this.generation && this.currentPage === initialPage) {
+      if (stage && this.scrollableStage) {
+        if (previousLeft) stage.scrollLeft = previousLeft;
+        stage.scrollTop = previousTop;
+      }
+      this.cdr.detectChanges();
+    }
   }
 
   private async renderVisibleAndPrefetch(page: number): Promise<void> {
@@ -442,7 +470,7 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
     if (!isCurrent()) return;
     book?.classList.remove('reader__book--preparing');
     this.updateCornerPreview();
-    if (this.zoom > 1) {
+    if (this.scrollableStage) {
       // PageFlip places the standalone cover in the right-hand half of a spread.
       // Start panning at that page rather than an enlarged empty left cover slot.
       const stage = this.readerContainer?.nativeElement;
@@ -459,13 +487,17 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
     }, 0);
   }
 
+  private firstPageInView(page: number): number {
+    return this.isSpreadMode && page > 1 && page % 2 !== 0 ? page - 1 : page;
+  }
+
   private async ensureFlipbookPagesRendered(centerPage: number, visibleOnly = false): Promise<void> {
     if (!this.pdfDoc) return;
     const containerEl = this.flipbookContainer?.nativeElement;
     if (!containerEl) return;
 
     const radius = this.isSpreadMode ? 2 : 1;
-    const firstVisible = this.isSpreadMode && centerPage > 1 && centerPage % 2 !== 0 ? centerPage - 1 : centerPage;
+    const firstVisible = this.firstPageInView(centerPage);
     const lastVisible = this.isSpreadMode && firstVisible > 1 ? firstVisible + 1 : firstVisible;
     const start = Math.max(1, visibleOnly ? firstVisible : firstVisible - radius);
     const end = Math.min(this.totalPages, visibleOnly ? lastVisible : lastVisible + radius);
@@ -576,7 +608,7 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
 
   startPageDrag(event: PointerEvent): void {
     const touch = event.pointerType === 'touch';
-    if ((!touch && !this.prefersReducedMotion()) || this.zoom !== 1 || !event.isPrimary || event.button !== 0 ||
+    if ((!touch && !this.prefersReducedMotion()) || this.zoom !== 1 || this.pageExceedsStage || !event.isPrimary || event.button !== 0 ||
         this.navigationUnavailable || this.textView || !this.pageFlip || this.preparingTurn) return;
     const book = this.flipbookContainer?.nativeElement;
     if (!book || book.classList.contains('reader__book--preparing')) return;
@@ -597,7 +629,7 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
     if (!drag || drag.pointerId !== event.pointerId) return;
     this.pageDrag = undefined;
     if (drag.generation !== this.generation || drag.page !== this.currentPage ||
-        (event.pointerType !== 'touch' && !this.prefersReducedMotion()) || this.zoom !== 1 ||
+        (event.pointerType !== 'touch' && !this.prefersReducedMotion()) || this.zoom !== 1 || this.pageExceedsStage ||
         this.textView || this.navigationUnavailable) return;
 
     const horizontal = event.clientX - drag.x;
@@ -616,7 +648,7 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
     if (!book?.getSettings) return;
     const preparing = this.flipbookContainer?.nativeElement.classList.contains('reader__book--preparing');
     const enabled = !!this.cornerPreviewMedia?.matches && !this.prefersReducedMotion() &&
-      this.zoom === 1 && !preparing && !this.preparingTurn;
+      this.zoom === 1 && !this.pageExceedsStage && !preparing && !this.preparingTurn;
     book.getSettings().showPageCorners = enabled;
     if (!enabled) this.dismissCornerPreview(book);
   };
@@ -702,7 +734,10 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
     }
 
     if (this.pageFlip) {
-      void this.turnWhenReady(page, () => this.pageFlip.turnToPage(page - 1));
+      void this.turnWhenReady(page, () => {
+        this.selectedPage = page;
+        this.pageFlip.turnToPage(page - 1);
+      });
       return;
     }
 
@@ -714,7 +749,7 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
     this.textView = !this.textView;
 
     if (this.textView) {
-      this.textPage = this.currentPage;
+      this.textPage = this.selectedPage ?? this.currentPage;
       this.initialization++;
       this.destroyFlipbook();
       void this.loadPageText();
@@ -725,10 +760,8 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
     this.pageText = '';
     this.pageTextLanguage = null;
     this.textLoading = false;
-    this.updateLayoutMode();
-    this.currentPage = this.isSpreadMode && this.textPage > 1 && this.textPage % 2 !== 0
-      ? this.textPage - 1
-      : this.textPage;
+    this.currentPage = this.textPage;
+    this.selectedPage = this.textPage;
     // The stage must be visible when the flipbook measures its available space.
     this.cdr.detectChanges();
     void this.tryInitialRender();
@@ -845,6 +878,8 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
   @HostListener('window:keydown', ['$event'])
   onKeyDown(event: KeyboardEvent) {
     if (this.textView || this.navigationUnavailable || (event.target instanceof HTMLElement && (event.target.isContentEditable || !!event.target.closest('input, textarea, select, button, a')))) return;
+    const stage = this.readerContainer?.nativeElement;
+    if (stage && event.target === stage && stage.scrollWidth > stage.clientWidth) return;
     if (event.key === 'ArrowRight' && this.canGoNext) {
       event.preventDefault();
       this.nextPage();
@@ -865,7 +900,6 @@ export class SpecialIssueReader implements OnInit, AfterViewInit, OnDestroy {
     if (!this.pdfDoc) return;
     clearTimeout(this.resizeTimeout);
     this.resizeTimeout = setTimeout(() => {
-      this.updateLayoutMode();
       void this.tryInitialRender();
     }, 200);
   }
