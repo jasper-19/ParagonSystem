@@ -17,7 +17,7 @@ describe('Media library workspace state', () => {
     service = { getMedia: vi.fn(() => of(response([image, document]))), updateMedia: vi.fn(), deleteMedia: vi.fn() };
     TestBed.configureTestingModule({ providers: [MediaLibraryStore,
       { provide: MediaService, useValue: service },
-      { provide: SocketService, useValue: { onMediaUpdated: vi.fn(() => () => {}) } },
+      { provide: SocketService, useValue: { onMediaUpdated: vi.fn(() => () => {}), on: vi.fn(() => () => {}) } },
     ] });
     store = TestBed.inject(MediaLibraryStore);
     store.initialize();

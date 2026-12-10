@@ -32,7 +32,7 @@ describe('Article reading states', () => {
       { provide: ActivatedRoute, useValue: { paramMap: of(params), snapshot: { paramMap: params } } },
       { provide: ArticleService, useValue: {
         articleFeedErrorStatus: signal(500), articleFeed: feed.asReadonly(), articleFeedError: error.asReadonly(), slugChanged: signal(null),
-        loadArticleFeed: load, incrementViews: vi.fn().mockReturnValue(of(null)), clearSlugChanged: vi.fn(),
+        loadArticleFeed: load, releaseArticleFeed: vi.fn(), incrementViews: vi.fn().mockReturnValue(of(null)), clearSlugChanged: vi.fn(),
       } },
     ] }).compileComponents();
     fixture = TestBed.createComponent(ArticlePage);

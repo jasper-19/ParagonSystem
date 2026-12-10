@@ -11,6 +11,7 @@ describe('Application query filter persistence', () => {
   let http: HttpTestingController;
   let applicationsUpdated: () => void;
   let boardUpdated: () => void;
+  let connected: () => void;
 
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(),
@@ -18,6 +19,7 @@ describe('Application query filter persistence', () => {
         onApplicationsUpdated: (callback: () => void) => { applicationsUpdated = callback; },
         onEditorialBoardUpdated: (callback: () => void) => { boardUpdated = callback; },
         onApplicationSettingsUpdated: vi.fn(),
+        on: (_event: string, callback: () => void) => { connected = callback; },
       } },
     ] });
     service = TestBed.inject(ApplicationService);
@@ -71,6 +73,21 @@ describe('Application query filter persistence', () => {
     expect(unfiltered.request.params.has('status')).toBe(false);
     expect(unfiltered.request.params.has('search')).toBe(false);
     finish(unfiltered);
+  });
+
+  it('recovers the settings after reconnect and disregards a stale initial response', () => {
+    const announcements: string[] = [];
+    service.applicationSettings$.subscribe(settings => {
+      if (settings) announcements.push(settings.announcement);
+    });
+    service.getApplicationSettings().subscribe();
+    const initial = http.expectOne(`${API_ENDPOINTS.applications}/settings`);
+
+    connected();
+    http.expectOne(`${API_ENDPOINTS.applications}/settings`).flush({ announcement: 'Current' });
+    initial.flush({ announcement: 'Stale' });
+    expect(announcements).toEqual(['Current']);
+    http.expectNone(API_ENDPOINTS.applications);
   });
 
   it('retains the latest filters for omitted arguments and realtime refreshes, including cleared filters', () => {

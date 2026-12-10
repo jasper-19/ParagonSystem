@@ -12,7 +12,7 @@ export interface ActivityItem {
   title: string; // e.g., article title or application name
   timestamp: Date;
 }
-@Injectable({ providedIn: 'root' })
+@Injectable()
 export class DashboardFacade {
 
   private dashboardService = inject(DashboardService);
@@ -78,15 +78,16 @@ constructor() {
       },
     });
 
-  this.socketService.onArticlesUpdated(() => {
-    console.log('🟢 Dashboard refreshing after articles update');
-    this.refreshDashboardFeed();
-  });
-
-  this.socketService.onApplicationsUpdated(() => {
-    console.log('🟢 Dashboard refreshing after applications update');
-    this.refreshDashboardFeed();
-  });
+  const refresh = () => this.retry();
+  const unsubscribe = [
+    this.socketService.onArticlesUpdated(refresh),
+    this.socketService.onApplicationsUpdated(refresh),
+    this.socketService.onSpecialIssuesUpdated(refresh),
+    this.socketService.onStaffUpdated(refresh),
+    this.socketService.onEditorialBoardUpdated(refresh),
+    this.socketService.on<void>('connect', refresh),
+  ];
+  this.destroyRef.onDestroy(() => unsubscribe.forEach(stop => stop()));
 }
 
   //Date Utility Helper
@@ -116,10 +117,6 @@ private countWithinDays<T>(
 
   }).length;
 }
-
-  private refreshDashboardFeed(): void {
-    this.retry();
-  }
 
   // ===== Article Metrics =====
 

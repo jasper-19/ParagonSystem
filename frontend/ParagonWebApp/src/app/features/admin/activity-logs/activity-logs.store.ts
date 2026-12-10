@@ -198,11 +198,14 @@ export class ActivityLogsStore {
       )
       .subscribe(() => this.refresh());
 
-    const removeListener = this.socketService.onActivityLogsUpdated(() => {
-      this.realtimeRefresh$.next();
-    });
+    const refresh = () => this.realtimeRefresh$.next();
+    const removeListener = this.socketService.onActivityLogsUpdated(refresh);
+    const removeConnectListener = this.socketService.on<void>('connect', refresh);
 
-    this.destroyRef.onDestroy(removeListener);
+    this.destroyRef.onDestroy(() => {
+      removeListener();
+      removeConnectListener();
+    });
   }
 
   private loadFilterOptions(): void {

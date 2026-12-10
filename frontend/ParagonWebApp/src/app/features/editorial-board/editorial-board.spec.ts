@@ -16,16 +16,27 @@ describe('Public board content and recovery', () => {
   };
   const subject = new BehaviorSubject(board);
   const loadActiveBoard = vi.fn();
+  let connected: () => void;
+  const stopConnect = vi.fn();
   beforeEach(() => {
     subject.next(board);
     loadActiveBoard.mockReset().mockReturnValue(of(undefined));
     TestBed.configureTestingModule({ imports: [EditorialBoard], providers: [
       { provide: EditorialBoardService, useValue: { board$: subject, getCurrentBoard: () => subject.value, loadActiveBoard } },
-      { provide: SocketService, useValue: { onEditorialBoardUpdated: vi.fn(), off: vi.fn() } },
+      { provide: SocketService, useValue: {
+        onEditorialBoardUpdated: () => () => {},
+        on: (_event: string, callback: () => void) => { connected = callback; return stopConnect; },
+      } },
     ] });
   });
   afterEach(() => { fixture?.destroy(); TestBed.resetTestingModule(); vi.restoreAllMocks(); });
   function create() { fixture = TestBed.createComponent(EditorialBoard); fixture.detectChanges(); }
+
+  it('refreshes the public board when the socket reconnects', () => {
+    create();
+    connected();
+    expect(loadActiveBoard).toHaveBeenCalledTimes(2);
+  });
 
   it('shows a co-adviser when no adviser has been published', () => {
     create();

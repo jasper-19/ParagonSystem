@@ -66,6 +66,9 @@ export class SocketService {
           '🔴 Socket disconnected:',
           reason
         );
+        // Socket.IO does not retry a server-initiated disconnect. Rejoin with
+        // the current session so a revoked admin can still receive public events.
+        if (reason === 'io server disconnect') this.socket?.connect();
       }
     );
 
@@ -120,12 +123,12 @@ export class SocketService {
 
   onArticlesUpdated(
     callback: (
-      payload: ArticlesUpdatedPayload
+      payload?: ArticlesUpdatedPayload
     ) => void
-  ): void {
+  ): () => void {
     this.connect();
 
-    this.on<ArticlesUpdatedPayload>(
+    return this.on<ArticlesUpdatedPayload | undefined>(
       SOCKET_EVENTS.ARTICLES_UPDATED,
       callback
     );

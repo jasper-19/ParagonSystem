@@ -79,10 +79,10 @@ export function emitApplicationsUpdated() {
   void emitPrivateAdminEvent(SocketEvents.APPLICATIONS_UPDATED);
 }
 
-export function emitMediaUpdated() {
-    console.log("Broadcasting media: updated")
-
-  void emitPrivateAdminEvent(SocketEvents.MEDIA_UPDATED);
+export function emitMediaUpdated(): void {
+  void emitPrivateAdminEvent(SocketEvents.MEDIA_UPDATED).catch(() => {
+    console.warn("[MEDIA_INVALIDATION_UNAVAILABLE]");
+  });
 }
 
 export function emitApplicationSettingsUpdated(): void {

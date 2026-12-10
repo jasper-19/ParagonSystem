@@ -20,7 +20,7 @@ describe('User account access controls', () => {
       imports: [UsersSettingsComponent],
       providers: [
         { provide: UserAccountsService, useValue: { list: () => of([account]), listEligibleStaff: () => of([]), setActive } },
-        { provide: SocketService, useValue: { onEditorialBoardUpdated: () => () => {}, onUserAccountsUpdated: () => () => {} } },
+        { provide: SocketService, useValue: { onEditorialBoardUpdated: () => () => {}, onUserAccountsUpdated: () => () => {}, on: () => () => {} } },
         { provide: ConfirmationService, useValue: { confirm } },
       ],
     }).compileComponents();

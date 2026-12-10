@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, of } from 'rxjs';
-import { catchError, map, shareReplay, tap } from 'rxjs/operators';
+import { EMPTY, Observable, of, Subscription, throwError } from 'rxjs';
+import { catchError, map, shareReplay, switchMap, tap } from 'rxjs/operators';
 import { Article, ArticleCategory, CreateArticleDto } from '../../models/article.model';
 import { GetArticlesParams } from '../../models/article-query.model';
 import { HomepageFeed } from '../../models/homepage-feed.model';
@@ -161,6 +161,8 @@ export class ArticleService {
 
   private lastCategoryFeedParams: GetArticlesParams | null = null;
   private currentArticleFeedSlug: string | null = null;
+  private articleFeedRequest?: Subscription;
+  private feedRefreshToken?: string;
 
   private readonly homepageFeedState =
   signal<HomepageFeed | null>(null);
@@ -216,7 +218,7 @@ export class ArticleService {
 
   private initializeRealtime(): void {
     this.socketService.onArticlesUpdated(
-      payload => {
+      (payload = {}) => {
 
         console.log(
           '📡 Realtime article update',
@@ -256,6 +258,7 @@ export class ArticleService {
 
       }
     );
+    this.socketService.on<void>('connect', () => this.handleArticlesChanged());
   }
 
   // Convert API article into client-side Article with proper Date objects
@@ -382,19 +385,20 @@ private normalizeAdminArticleDetail(
   private handleArticlesChanged(
     refreshCurrentArticle = true
   ): void {
+    const refreshHomepage = !!(this.homepageFeedCache$ || this.homepageFeedState());
+    const refreshSearch = !!(this.searchFeedCache$ || this.searchFeedState());
+    const version = this.articlesChangedState() + 1;
+    this.feedRefreshToken = `${Date.now()}-${version}`;
     this.clearCache();
+    this.articlesChangedState.set(version);
 
-    this.articlesChangedState.update(
-      value => value + 1
-    );
-
-    this.refreshHomepageFeed();
+    if (refreshHomepage) this.refreshHomepageFeed();
 
     if (refreshCurrentArticle) {
       this.refreshArticleFeed();
     }
 
-    this.refreshSearchFeed();
+    if (refreshSearch) this.refreshSearchFeed();
   }
 
   private buildCategoryFeedCacheKey(params: GetArticlesParams): string {
@@ -446,6 +450,7 @@ private normalizeAdminArticleDetail(
   /** Public: list published articles with filters/paging. */
   getArticles(params: GetArticlesParams): Observable<Article[]> {
     return this.getArticleList({
+      _refresh: this.feedRefreshToken,
       status: 'Published',
       page: params.page,
       limit: params.limit,
@@ -457,15 +462,9 @@ private normalizeAdminArticleDetail(
     });
   }
 
-private fetchHomepageFeed(
-  forceRefresh = false
-): Observable<HomepageFeed> {
-  const params = forceRefresh
-    ? new HttpParams().set(
-        '_refresh',
-        Date.now().toString()
-      )
-    : undefined;
+private fetchHomepageFeed(): Observable<HomepageFeed> {
+  const refreshToken = this.feedRefreshToken;
+  const params = this.buildParams({ _refresh: refreshToken });
 
   return this.http
     .get<ApiHomepageFeed>(
@@ -476,9 +475,9 @@ private fetchHomepageFeed(
       map(feed =>
         this.normalizeHomepageFeed(feed)
       ),
-      tap(feed =>
-        this.homepageFeedState.set(feed)
-      )
+      tap(feed => {
+        if (refreshToken === this.feedRefreshToken) this.homepageFeedState.set(feed);
+      })
     );
 }
 
@@ -587,7 +586,7 @@ private fetchArticleFeed(
     }
 
     const request = this.fetchArticleFeed(slug).pipe(
-      shareReplay(1)
+      shareReplay({ bufferSize: 1, refCount: true })
     );
 
     this.articleFeedCache.set(slug, request);
@@ -841,9 +840,7 @@ private fetchArticleFeed(
   }
 
 refreshHomepageFeed(): void {
-  this.homepageFeedCache$ = undefined;
-
-  this.fetchHomepageFeed(true)
+  this.getHomepageFeed()
     .subscribe({
       error: err => {
         console.error(
@@ -864,21 +861,23 @@ refreshHomepageFeed(): void {
 
     this.articleFeedCache.delete(targetSlug);
 
-    this.fetchArticleFeed(
-      targetSlug,
-      true
-    ).subscribe({
-      next: feed => {
-        this.articleFeedState.set(feed);
-      },
+    const request = this.fetchArticleFeed(targetSlug, true).pipe(
+      catchError(error => {
+        if (error.status !== 404) return throwError(() => error);
 
-      error: err => {
-        console.error(
-          'Failed to refresh article feed',
-          err
+        return this.http.get<{ slug: string; redirect: boolean }>(
+          `${this.api}/${encodeURIComponent(targetSlug)}/resolve`,
+        ).pipe(
+          switchMap(({ slug, redirect }) => {
+            if (!redirect || !slug || slug === targetSlug) return throwError(() => error);
+            this.slugChangedState.set({ previousSlug: targetSlug, currentSlug: slug });
+            return EMPTY;
+          }),
+          catchError(() => throwError(() => error)),
         );
-      },
-    });
+      }),
+    );
+    this.updateArticleFeed(request, targetSlug);
   }
 
   loadArticleFeed(slug: string): void {
@@ -887,25 +886,34 @@ refreshHomepageFeed(): void {
     this.articleFeedErrorState.set(null);
     this.articleFeedErrorStatus.set(null);
 
-    this.getArticleFeed(slug)
-      .subscribe({
-        next: feed => {
-          if (this.currentArticleFeedSlug !== slug) return;
-          this.articleFeedState.set(feed);
-        },
+    this.updateArticleFeed(this.getArticleFeed(slug), slug);
+  }
 
-        error: err => {
-          if (this.currentArticleFeedSlug !== slug) return;
-          this.articleFeedErrorStatus.set(err.status ?? 500);
-          this.articleFeedErrorState.set(err.status === 404
-            ? 'This article is unavailable. It may have moved or is no longer published.'
-            : 'The article could not be loaded. Check your connection and try again.');
-          console.error(
-            'Failed to load article feed',
-            err
-          );
-        },
-      });
+  releaseArticleFeed(): void {
+    this.articleFeedRequest?.unsubscribe();
+    this.currentArticleFeedSlug = null;
+  }
+
+  private updateArticleFeed(request: Observable<ArticleFeed>, slug: string): void {
+    this.articleFeedRequest?.unsubscribe();
+    this.articleFeedRequest = request.subscribe({
+      next: feed => {
+        if (this.currentArticleFeedSlug !== slug) return;
+        this.articleFeedErrorStatus.set(null);
+        this.articleFeedErrorState.set(null);
+        this.articleFeedState.set(feed);
+      },
+      error: err => {
+        if (this.currentArticleFeedSlug !== slug) return;
+        console.error('Failed to load article feed', err);
+        if (err.status !== 404 && this.articleFeedState()) return;
+        this.articleFeedState.set(null);
+        this.articleFeedErrorStatus.set(err.status ?? 500);
+        this.articleFeedErrorState.set(err.status === 404
+          ? 'This article is unavailable. It may have moved or is no longer published.'
+          : 'The article could not be loaded. Check your connection and try again.');
+      },
+    });
   }
 
   private fetchCategoryFeed(
@@ -918,7 +926,7 @@ refreshHomepageFeed(): void {
 
     return this.http
       .get<ApiCategoryPageFeed>(`${this.api}/category-feed`, {
-        params: this.buildParams({ ...params }),
+        params: this.buildParams({ ...params, _refresh: this.feedRefreshToken }),
       })
       .pipe(
         map(feed => this.normalizeCategoryPageFeed(feed))
@@ -926,11 +934,16 @@ refreshHomepageFeed(): void {
 }
 
   private fetchSearchFeed(): Observable<SearchFeed> {
+    const refreshToken = this.feedRefreshToken;
     return this.http
-      .get<ApiSearchFeed>(`${this.api}/search-feed`)
+      .get<ApiSearchFeed>(`${this.api}/search-feed`, {
+        params: this.buildParams({ _refresh: refreshToken }),
+      })
       .pipe(
         map(feed => this.normalizeSearchFeed(feed)),
-        tap(feed => this.searchFeedState.set(feed))
+        tap(feed => {
+          if (refreshToken === this.feedRefreshToken) this.searchFeedState.set(feed);
+        })
       );
   }
 
@@ -1013,9 +1026,7 @@ refreshCategoryFeed(): void {
   }
 
   refreshSearchFeed(): void {
-    this.searchFeedCache$ = undefined;
-
-    this.fetchSearchFeed().subscribe({
+    this.getSearchFeed().subscribe({
       error: err => {
         console.error('Failed to refresh search feed', err);
       },

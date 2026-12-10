@@ -87,6 +87,7 @@ export class StaffDirectoryComponent implements OnInit, AfterViewInit, OnDestroy
   private assignmentCandidatesRequest?: Subscription;
   private stopApplicationUpdates?: () => void;
   private stopBoardUpdates?: () => void;
+  private stopConnect?: () => void;
 
   colleges = signal<College[]>([]);
 
@@ -212,6 +213,7 @@ export class StaffDirectoryComponent implements OnInit, AfterViewInit, OnDestroy
     this.stopBoardUpdates = this.socketService.onEditorialBoardUpdated(
       () => this.loadAssignmentCandidates()
     );
+    this.stopConnect = this.socketService.on<void>('connect', () => this.loadAssignmentCandidates());
   }
 
   loadAssignmentCandidates(page = this.assignmentCandidatesPage()): void {
@@ -260,6 +262,7 @@ export class StaffDirectoryComponent implements OnInit, AfterViewInit, OnDestroy
 
     this.stopApplicationUpdates?.();
     this.stopBoardUpdates?.();
+    this.stopConnect?.();
     this.assignmentCandidatesRequest?.unsubscribe();
   }
 

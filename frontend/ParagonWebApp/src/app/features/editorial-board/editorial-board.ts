@@ -1,7 +1,6 @@
 import { PageLoaderComponent } from '../../shared/components/page-loader/page-loader';
 import {
   Component,
-  OnDestroy,
   OnInit,
   computed,
   inject,
@@ -10,11 +9,10 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize } from 'rxjs/operators';
+import { Subscription, finalize } from 'rxjs';
 
 import { EditorialBoardService } from '../../core/services/editorial-board.service';
 import { SocketService } from '../../core/services/socket.service';
-import { SOCKET_EVENTS } from '../../core/constants/socket-events';
 
 @Component({
   selector: 'app-editorial-board',
@@ -23,7 +21,7 @@ import { SOCKET_EVENTS } from '../../core/constants/socket-events';
   templateUrl: './editorial-board.html',
   styleUrl: './editorial-board.scss',
 })
-export class EditorialBoard implements OnInit, OnDestroy {
+export class EditorialBoard implements OnInit {
   private readonly editorialBoardService =
     inject(EditorialBoardService);
 
@@ -59,6 +57,7 @@ export class EditorialBoard implements OnInit, OnDestroy {
   readonly loading = signal(true);
   readonly loadError = signal(false);
   private readonly failedImages = signal(new Set<string>());
+  private boardRequest?: Subscription;
 
   readonly totalMembers = computed(() =>
     this.sections().reduce(
@@ -84,38 +83,36 @@ export class EditorialBoard implements OnInit, OnDestroy {
     this.loadActiveBoard(true);
 
     // Subsequent realtime refreshes
-    this.socketService.onEditorialBoardUpdated(
-      this.handleEditorialBoardUpdated
-    );
-  }
-
-  ngOnDestroy(): void {
-    this.socketService.off(
-      SOCKET_EVENTS.EDITORIAL_BOARD_UPDATED,
-      this.handleEditorialBoardUpdated
-    );
+    const stopUpdates = this.socketService.onEditorialBoardUpdated(this.handleEditorialBoardUpdated);
+    const stopConnect = this.socketService.on<void>('connect', this.handleEditorialBoardUpdated);
+    this.destroyRef.onDestroy(() => {
+      stopUpdates();
+      stopConnect();
+    });
   }
 
   private loadActiveBoard(showPageLoader: boolean): void {
     this.loadError.set(false);
+    const showLoader = showPageLoader || this.loading();
+    this.boardRequest?.unsubscribe();
 
-    if (showPageLoader) {
+    if (showLoader) {
       this.loading.set(true);
     }
 
-    this.editorialBoardService
+    this.boardRequest = this.editorialBoardService
       .loadActiveBoard()
       .pipe(
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {
-          if (showPageLoader) {
+          if (showLoader) {
             this.loading.set(false);
           }
         })
       )
       .subscribe({
         error: (err: unknown) => {
-          if (showPageLoader || !this.hasBoard()) {
+          if (showLoader || !this.hasBoard()) {
             this.loadError.set(true);
           }
 

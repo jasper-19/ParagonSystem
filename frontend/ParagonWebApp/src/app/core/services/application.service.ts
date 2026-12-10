@@ -1,6 +1,6 @@
 import { Injectable, signal } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { BehaviorSubject, Observable, map, tap } from 'rxjs';
+import { BehaviorSubject, Observable, defer, map, tap } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { JoinApplication } from '../../features/join/models/join-application.model';
 import { Application } from '../../models/application.model';
@@ -42,6 +42,9 @@ export class ApplicationService {
   private applicationsRefreshPending = false;
 
   private settingsRefreshInProgress = false;
+  private settingsRefreshPending = false;
+  private settingsRequested = false;
+  private settingsRequestVersion = 0;
 
   readonly applicationSettings$ = this.applicationSettingsSubject.asObservable();
 
@@ -70,34 +73,19 @@ export class ApplicationService {
   }
 
   private initializeRealtime(): void {
-    this.socketService
-      .onApplicationsUpdated(() => {
-        console.log(
-          '📡 Applications updated'
-        );
-
-        this.refresh();
-      });
-
-    this.socketService
-      .onEditorialBoardUpdated(() => {
-        console.log(
-          '📡 Editorial board changed application assignment state'
-        );
-
-        this.refresh();
-      });
-
-    this.socketService
-      .onApplicationSettingsUpdated(
-        () => {
-          console.log(
-            '📡 Application settings updated'
-          );
-
-          this.refreshApplicationSettings();
-        }
-      );
+    const refreshList = () => {
+      if (this.listLoaded() || this.listLoading() || this.listError()) this.refresh();
+    };
+    const refreshSettings = () => {
+      if (this.settingsRequested) this.refreshApplicationSettings();
+    };
+    this.socketService.onApplicationsUpdated(refreshList);
+    this.socketService.onEditorialBoardUpdated(refreshList);
+    this.socketService.onApplicationSettingsUpdated(refreshSettings);
+    this.socketService.on<void>('connect', () => {
+      refreshList();
+      refreshSettings();
+    });
   }
 
   // Convert plain objects from the API into Application instances with Date fields
@@ -485,13 +473,17 @@ rejectApplication(
   }
 
   getApplicationSettings(): Observable<ApplicationSettings> {
-    return this.http
-      .get<ApplicationSettings>(`${this.apiUrl}/settings`)
-      .pipe(
+    return defer(() => {
+      this.settingsRequested = true;
+      const requestVersion = ++this.settingsRequestVersion;
+      return this.http.get<ApplicationSettings>(`${this.apiUrl}/settings`).pipe(
         tap(settings => {
-          this.applicationSettingsSubject.next(settings);
-        })
+          if (requestVersion === this.settingsRequestVersion) {
+            this.applicationSettingsSubject.next(settings);
+          }
+        }),
       );
+    });
   }
 
   updateApplicationSettings(
@@ -504,6 +496,7 @@ rejectApplication(
       )
       .pipe(
         tap(settings => {
+          this.settingsRequestVersion++;
           this.applicationSettingsSubject.next(
             settings
           );
@@ -512,7 +505,10 @@ rejectApplication(
   }
 
   refreshApplicationSettings(): void {
-    if (this.settingsRefreshInProgress) return;
+    if (this.settingsRefreshInProgress) {
+      this.settingsRefreshPending = true;
+      return;
+    }
 
     this.settingsRefreshInProgress = true;
 
@@ -520,6 +516,10 @@ rejectApplication(
       .pipe(
         finalize(() => {
           this.settingsRefreshInProgress = false;
+          if (this.settingsRefreshPending) {
+            this.settingsRefreshPending = false;
+            this.refreshApplicationSettings();
+          }
         })
       )
       .subscribe({

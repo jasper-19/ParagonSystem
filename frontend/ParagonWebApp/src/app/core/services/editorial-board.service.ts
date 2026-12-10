@@ -42,8 +42,9 @@ import {
   throwError,
   forkJoin,
   defaultIfEmpty,
+  of,
 } from 'rxjs';
-import { Injectable, inject } from '@angular/core';
+import { DestroyRef, Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import {
   EditorialBoardData,
@@ -75,6 +76,7 @@ export class EditorialBoardService {
   // Use constructor-less injection for compact service instantiation
   private http = inject(HttpClient);
   private socketService = inject(SocketService);
+  private readonly destroyRef = inject(DestroyRef);
 
   // ===== Canonical ordering for roles within a section =====
   /** Canonical role order used for sorting members within each section. */
@@ -125,19 +127,18 @@ export class EditorialBoardService {
   private realtimeRefreshPending =
     false;
 
-  constructor() {
-    this.initializeRealtime();
-  }
+  private adminActiveBoardRequested = false;
+  private allBoardsRequested = false;
 
   private initializeRealtime(): void {
-    this.socketService
-      .onEditorialBoardUpdated(() => {
-        console.log(
-          '📡 Editorial board updated'
-        );
-
-        this.refreshFromRealtime();
-      });
+    if (this.adminActiveBoardRequested || this.allBoardsRequested) return;
+    const refresh = () => this.refreshFromRealtime();
+    const stopUpdates = this.socketService.onEditorialBoardUpdated(refresh);
+    const stopConnect = this.socketService.on<void>('connect', refresh);
+    this.destroyRef.onDestroy(() => {
+      stopUpdates();
+      stopConnect();
+    });
   }
 
   private refreshFromRealtime(): void {
@@ -151,14 +152,10 @@ export class EditorialBoardService {
     this.realtimeRefreshInProgress = true;
 
     forkJoin({
-      activeBoard:
-        this.loadAdminActiveBoard()
-          .pipe(
-            defaultIfEmpty(undefined)
-          ),
-
-      boards:
-        this.getAllBoards(),
+      activeBoard: this.adminActiveBoardRequested
+        ? this.loadAdminActiveBoard().pipe(defaultIfEmpty(undefined))
+        : of(undefined),
+      boards: this.allBoardsRequested ? this.getAllBoards() : of(undefined),
     })
       .pipe(
         finalize(() => {
@@ -488,11 +485,14 @@ loadActiveBoard(): Observable<void> {
   }
 
   loadAdminActiveBoard(): Observable<void> {
-
-    return this.loadBoard(
-      `${this.apiUrl}/active/admin`
+    return this.loadBoard(`${this.apiUrl}/active/admin`).pipe(
+      tap({
+        subscribe: () => {
+          this.initializeRealtime();
+          this.adminActiveBoardRequested = true;
+        },
+      }),
     );
-
   }
 
   /** Fetches all boards (for the board-selector dropdown). */
@@ -502,6 +502,12 @@ loadActiveBoard(): Observable<void> {
         this.apiUrl
       )
       .pipe(
+        tap({
+          subscribe: () => {
+            this.initializeRealtime();
+            this.allBoardsRequested = true;
+          },
+        }),
         tap(boards => {
           this.allBoardsSubject.next(
             boards

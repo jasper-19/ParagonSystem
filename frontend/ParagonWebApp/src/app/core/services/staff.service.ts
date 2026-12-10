@@ -40,6 +40,8 @@ export class StaffService {
 
         this.refreshFromRealtime();
       });
+    this.socketService.onStaffUpdated(() => this.refreshFromRealtime());
+    this.socketService.on<void>('connect', () => this.refreshFromRealtime());
   }
 
   private refreshFromRealtime(): void {

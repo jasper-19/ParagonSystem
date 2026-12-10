@@ -3,7 +3,7 @@ import { Component, computed, inject, signal, DestroyRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { toSignal, takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize } from 'rxjs/operators';
+import { finalize, tap } from 'rxjs/operators';
 
 import { JoinService } from './services/join.service';
 import { JoinPosition } from './models/join-position.model';
@@ -53,6 +53,7 @@ export class JoinPage {
   }
 
   loadRecruitmentSettings(): void {
+    const previousSettings = this.applicationSettingsSignal();
     this.settingsLoaded.set(false);
     this.settingsError.set(false);
     this.applicationService
@@ -65,7 +66,9 @@ export class JoinPage {
       )
       .subscribe({
         error: err => {
-          this.settingsError.set(true);
+          if (this.applicationSettingsSignal() === previousSettings) {
+            this.settingsError.set(true);
+          }
           console.error(
             "Failed to load application settings",
             err
@@ -84,7 +87,14 @@ export class JoinPage {
   );
 
   private readonly applicationSettingsSignal = toSignal(
-    this.applicationService.applicationSettings$,
+    this.applicationService.applicationSettings$.pipe(
+      tap(settings => {
+        if (settings) {
+          this.settingsError.set(false);
+          this.settingsLoaded.set(true);
+        }
+      }),
+    ),
     {
       initialValue: null as ApplicationSettings | null,
     }

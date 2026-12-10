@@ -64,13 +64,16 @@ export function initializeSocket(server: HttpServer) {
   });
 
   io.use(async (socket, next) => {
-    try {
-      const authToken = getAuthToken(socket.request);
-      if (!authToken) {
-        next();
-        return;
-      }
+    const authToken = getAuthToken(socket.request);
+    if (!authToken) {
+      next();
+      return;
+    }
 
+    // Cookie credentials are incidental to public readers on the same
+    // connection. Invalid credentials never grant access to private events.
+    const invalidCredentials = authToken.source === "bearer" ? new Error("Unauthorized") : undefined;
+    try {
       const payload = verifyAuthToken(authToken.token);
       if (payload.role !== "admin") {
         next();
@@ -86,7 +89,7 @@ export function initializeSocket(server: HttpServer) {
           false
         ))
       ) {
-        next(new Error("Unauthorized"));
+        next(invalidCredentials);
         return;
       }
 
@@ -94,7 +97,7 @@ export function initializeSocket(server: HttpServer) {
       socket.data["authToken"] = authToken.token;
       next();
     } catch {
-      next(new Error("Unauthorized"));
+      next(invalidCredentials);
     }
   });
 

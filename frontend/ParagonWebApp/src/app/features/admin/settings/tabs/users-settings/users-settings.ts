@@ -73,9 +73,11 @@ export class UsersSettingsComponent implements OnInit {
     const unsubscribeUsers = this.socket.onUserAccountsUpdated(() =>
       this.refreshFromRealtime('User accounts were updated in another session.'),
     );
+    const unsubscribeConnect = this.socket.on<void>('connect', () => this.refreshFromRealtime());
     this.destroyRef.onDestroy(() => {
       unsubscribeBoard();
       unsubscribeUsers();
+      unsubscribeConnect();
     });
   }
 
@@ -88,7 +90,10 @@ export class UsersSettingsComponent implements OnInit {
     })
       .pipe(
         takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.loading.set(false)),
+        finalize(() => {
+          this.loading.set(false);
+          this.runQueuedRefresh();
+        }),
       )
       .subscribe({
         next: ({ accounts, eligibleStaff }) => {
@@ -102,8 +107,8 @@ export class UsersSettingsComponent implements OnInit {
       });
   }
 
-  private refreshFromRealtime(message: string): void {
-    if (this.realtimeRefreshing()) {
+  private refreshFromRealtime(message?: string): void {
+    if (this.loading() || this.realtimeRefreshing()) {
       this.refreshQueued = true;
       return;
     }
@@ -117,10 +122,7 @@ export class UsersSettingsComponent implements OnInit {
         takeUntilDestroyed(this.destroyRef),
         finalize(() => {
           this.realtimeRefreshing.set(false);
-          if (this.refreshQueued) {
-            this.refreshQueued = false;
-            this.refreshFromRealtime(message);
-          }
+          this.runQueuedRefresh(message);
         }),
       )
       .subscribe({
@@ -128,8 +130,10 @@ export class UsersSettingsComponent implements OnInit {
           this.accounts.set(accounts);
           this.eligibleStaff.set(eligibleStaff);
           this.loadError.set('');
-          this.message.set(message);
-          this.messageKind.set('success');
+          if (message) {
+            this.message.set(message);
+            this.messageKind.set('success');
+          }
         },
         error: error => {
           console.error('Unable to apply the real-time user account update:', error);
@@ -137,6 +141,12 @@ export class UsersSettingsComponent implements OnInit {
           this.messageKind.set('error');
         },
       });
+  }
+
+  private runQueuedRefresh(message?: string): void {
+    if (!this.refreshQueued || this.destroyRef.destroyed) return;
+    this.refreshQueued = false;
+    this.refreshFromRealtime(message);
   }
 
   searchChanged(event: Event): void {

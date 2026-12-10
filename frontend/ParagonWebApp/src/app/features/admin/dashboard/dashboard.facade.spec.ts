@@ -18,9 +18,15 @@ describe('Dashboard request recovery', () => {
   let facade: DashboardFacade;
   let requests: { mode: AnalyticsMode; result: Subject<DashboardFeed> }[];
   let state: ReturnType<typeof signal<DashboardFeed | null>>;
+  let listeners: Map<string, () => void>;
 
   beforeEach(() => {
     requests = [];
+    listeners = new Map();
+    const on = (event: string, callback: () => void) => {
+      listeners.set(event, callback);
+      return () => { listeners.delete(event); };
+    };
     state = signal<DashboardFeed | null>(null);
     TestBed.configureTestingModule({ providers: [
       DashboardFacade,
@@ -32,12 +38,32 @@ describe('Dashboard request recovery', () => {
           return result.pipe(tap(value => state.set(value)));
         }),
       } },
-      { provide: SocketService, useValue: { onArticlesUpdated: vi.fn(), onApplicationsUpdated: vi.fn() } },
+      { provide: SocketService, useValue: {
+        onArticlesUpdated: (callback: () => void) => on('articles', callback),
+        onApplicationsUpdated: (callback: () => void) => on('applications', callback),
+        onSpecialIssuesUpdated: (callback: () => void) => on('issues', callback),
+        onStaffUpdated: (callback: () => void) => on('staff', callback),
+        onEditorialBoardUpdated: (callback: () => void) => on('board', callback),
+        on,
+      } },
     ] });
     facade = TestBed.inject(DashboardFacade);
     TestBed.tick();
   });
   afterEach(() => TestBed.resetTestingModule());
+
+  it('refreshes the selected range for issue, staff, board, and reconnect events', () => {
+    facade.setMode('weekly'); TestBed.tick();
+    const requestCount = requests.length;
+    for (const event of ['issues', 'staff', 'board', 'connect']) {
+      listeners.get(event)!();
+    }
+    expect(requests.slice(requestCount).map(request => request.mode)).toEqual([
+      'weekly', 'weekly', 'weekly', 'weekly',
+    ]);
+    TestBed.resetTestingModule();
+    expect(listeners.size).toBe(0);
+  });
 
   it('recovers the same time range after an initial failure', () => {
     requests[0].result.error(new Error('Offline'));

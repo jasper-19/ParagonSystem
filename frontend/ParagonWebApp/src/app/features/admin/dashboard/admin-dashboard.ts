@@ -21,6 +21,7 @@ import { DashboardFacade } from './dashboard.facade';
   ],
   templateUrl: './admin-dashboard.html',
   styleUrl: './admin-dashboard.scss',
+  providers: [DashboardFacade],
 })
 export class AdminDashboard {
   protected readonly facade = inject(DashboardFacade);

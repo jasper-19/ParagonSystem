@@ -19,7 +19,10 @@ describe('Activity log state and requests', () => {
     service = { getLogs: vi.fn((filters: { page: number; limit: number }) => of({ ...response, page: filters.page, limit: filters.limit })), getFilterOptions: vi.fn(() => of({ modules: ['ARTICLES'], actions: ['UPDATE'] })) };
     TestBed.configureTestingModule({ providers: [ActivityLogsStore,
       { provide: ActivityLogsService, useValue: service },
-      { provide: SocketService, useValue: { onActivityLogsUpdated: (callback: () => void) => { update = callback; return removeListener; } } },
+      { provide: SocketService, useValue: {
+        onActivityLogsUpdated: (callback: () => void) => { update = callback; return removeListener; },
+        on: () => () => {},
+      } },
     ] });
     store = TestBed.inject(ActivityLogsStore);
     store.initialize();

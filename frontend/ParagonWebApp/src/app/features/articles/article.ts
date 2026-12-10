@@ -89,6 +89,7 @@ export class ArticlePage {
   }
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => this.articleService.releaseArticleFeed());
     this.route.paramMap
       .pipe(
         map(params =>

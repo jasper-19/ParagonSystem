@@ -9,6 +9,7 @@ import { AdminDashboard } from './features/admin/dashboard/admin-dashboard';
 import { AllArticlesComponent } from './features/admin/content-management/articles/all-articles/all-articles';
 
 import { EditorialBoard } from './features/editorial-board/editorial-board';
+import { EditorialBoardService } from './core/services/editorial-board.service';
 
 import { SpecialIssues } from './features/special-issues/special-issues';
 import { SpecialIssueReader } from './features/special-issues/reader/special-issues-reader';
@@ -65,7 +66,12 @@ export const routes: Routes = [
          ],
        },
 
-      { path: 'editorial-board', component: EditorialBoard, data: { breadcrumb: 'Editorial Board' } },
+      {
+        path: 'editorial-board',
+        component: EditorialBoard,
+        providers: [EditorialBoardService],
+        data: { breadcrumb: 'Editorial Board' },
+      },
 
       {
         path: 'join',

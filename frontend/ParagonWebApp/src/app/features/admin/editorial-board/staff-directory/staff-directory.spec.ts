@@ -42,6 +42,7 @@ describe('Staff directory workflow safeguards', () => {
           return stopApplicationUpdates;
         },
         onEditorialBoardUpdated: vi.fn(() => vi.fn()),
+        on: vi.fn(() => vi.fn()),
       } },
     ] });
     component = TestBed.runInInjectionContext(() => new StaffDirectoryComponent());

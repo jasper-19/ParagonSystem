@@ -3,6 +3,7 @@ import { asyncHandler } from "../../utils/asyncHandler";
 import { sanitizeValue } from "../../middlewares/sanitize";
 import * as service from "./media.service";
 import { auditLog } from "../activity-logs/activity-log.audit";
+import { emitMediaUpdated } from "../../realtime/socket.events";
 
 export const getMedia = asyncHandler(async (req: Request, res: Response) => {
   const rawSearch = req.query["search"];
@@ -28,6 +29,7 @@ export const getMedia = asyncHandler(async (req: Request, res: Response) => {
 export async function uploadMedia(req: Request, res: Response): Promise<void> {
   const file = (req as Request & { file?: service.UploadInput }).file;
   const created = await service.createMediaFromUpload(file);
+  emitMediaUpdated();
   await auditLog(req, "UPLOAD", "MEDIA", "Uploaded media", {
     resourceId: created.id,
     details: { mimeType: created.mimeType, size: created.size },
@@ -38,6 +40,7 @@ export async function uploadMedia(req: Request, res: Response): Promise<void> {
 export const updateMedia = asyncHandler(async (req: Request, res: Response) => {
   const id = String(sanitizeValue(req.params["id"]) || "");
   const updated = await service.updateMedia(id, req.body);
+  emitMediaUpdated();
   await auditLog(req, "UPDATE", "MEDIA", "Updated media metadata", {
     resourceId: id, details: { fields: Object.keys(req.body) },
   });
@@ -46,7 +49,10 @@ export const updateMedia = asyncHandler(async (req: Request, res: Response) => {
 
 export const deleteMedia = asyncHandler(async (req: Request, res: Response) => {
   const id = String(sanitizeValue(req.params["id"]) || "");
-  await service.deleteMedia(id, () => auditLog(req, "DELETE", "MEDIA", "Deleted media", { resourceId: id }));
+  await service.deleteMedia(id, () => {
+    emitMediaUpdated();
+    return auditLog(req, "DELETE", "MEDIA", "Deleted media", { resourceId: id });
+  });
   res.status(204).send();
 });
 

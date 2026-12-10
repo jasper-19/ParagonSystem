@@ -15,7 +15,7 @@ describe('Activity log workspace keyboard actions', () => {
     getLogs = vi.fn((filters: { page: number; limit: number }) => of({ items: [log], page: filters.page, limit: filters.limit, total: 30, totalPages: 3 }));
     await TestBed.configureTestingModule({ imports: [ActivityLogsComponent], providers: [provideRouter([]),
       { provide: ActivityLogsService, useValue: { getLogs, getFilterOptions: () => of({ modules: ['ARTICLES'], actions: ['UPDATE'] }) } },
-      { provide: SocketService, useValue: { onActivityLogsUpdated: () => () => {} } },
+      { provide: SocketService, useValue: { onActivityLogsUpdated: () => () => {}, on: () => () => {} } },
     ] }).compileComponents();
     fixture = TestBed.createComponent(ActivityLogsComponent); fixture.detectChanges(); await fixture.whenStable();
   });
