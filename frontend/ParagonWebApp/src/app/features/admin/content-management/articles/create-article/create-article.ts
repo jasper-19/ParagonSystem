@@ -1,5 +1,5 @@
 import { PageLoaderComponent } from '../../../../../shared/components/page-loader/page-loader';
-import { Component, inject, signal, ElementRef, HostListener, computed, OnDestroy } from '@angular/core';
+import { Component, DestroyRef, inject, signal, ElementRef, HostListener, computed, OnDestroy } from '@angular/core';
 import { CommonModule, DOCUMENT } from '@angular/common';
 import {
   ReactiveFormsModule,
@@ -53,6 +53,7 @@ type SelectedCredit = {
 })
 export class CreateArticleComponent implements OnDestroy {
   private readonly document = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
   private fb = inject(NonNullableFormBuilder);
   private router = inject(Router);
   private route = inject(ActivatedRoute);
@@ -68,6 +69,51 @@ export class CreateArticleComponent implements OnDestroy {
   readonly initialLoading = signal(false);
   readonly isEditMode = computed(() => this.editingId() !== null);
   readonly originalArticle = signal<Article | null>(null);
+  readonly canSuggestExcerpt = computed(() => {
+    const article = this.originalArticle();
+    return !!article && article.id === this.editingId() && article.status === 'Published';
+  });
+  readonly suggestingExcerpt = signal(false);
+  readonly excerptSuggestionError = signal('');
+  private readonly excerptResult = signal<{ article: Article; excerpt: string } | null>(null);
+  readonly excerptSuggestion = computed(() => {
+    const result = this.excerptResult();
+    return this.canSuggestExcerpt() && result?.article === this.originalArticle() ? result.excerpt : '';
+  });
+
+  suggestExcerpt(): void {
+    const article = this.originalArticle();
+    if (!article || !this.canSuggestExcerpt() || this.suggestingExcerpt()) return;
+
+    this.suggestingExcerpt.set(true);
+    this.excerptResult.set(null);
+    this.excerptSuggestionError.set('');
+    this.articleService.suggestExcerpt(article.id).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.suggestingExcerpt.set(false)),
+    ).subscribe({
+      next: ({ excerpt }) => this.excerptResult.set({ article, excerpt }),
+      error: () => {
+        if (this.originalArticle() === article) {
+          this.excerptSuggestionError.set('Suggestion unavailable. You can still write or edit the excerpt.');
+        }
+      },
+    });
+  }
+
+  applyExcerptSuggestion(): void {
+    const excerpt = this.excerptSuggestion();
+    if (!excerpt) return;
+
+    const control = this.form.controls.excerpt;
+    control.setValue(excerpt);
+    control.markAsDirty();
+    this.dismissExcerptSuggestion();
+  }
+
+  dismissExcerptSuggestion(): void {
+    this.excerptResult.set(null);
+  }
 
   //EB Data
   private allMembers: BoardMember[] = [];

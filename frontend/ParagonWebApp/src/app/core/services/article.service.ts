@@ -619,6 +619,10 @@ private fetchArticleFeed(
     return this.http.get<string[]>(`${this.api}/tags`);
   }
 
+  suggestExcerpt(id: string): Observable<{ excerpt: string }> {
+    return this.http.post<{ excerpt: string }>(`${this.api}/${id}/excerpt-suggestion`, {});
+  }
+
   createArticle(article: CreateArticleDto): Observable<Article> {
     return this.http.post<ApiArticle>(this.api, article).pipe(
       map((a) => this.normalizeArticle(a)),

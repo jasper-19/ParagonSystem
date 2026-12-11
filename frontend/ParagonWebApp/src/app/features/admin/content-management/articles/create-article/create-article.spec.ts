@@ -33,17 +33,19 @@ describe('CreateArticleComponent', () => {
   let fixture: ComponentFixture<CreateArticleComponent>;
   let create: ReturnType<typeof vi.fn>;
   let update: ReturnType<typeof vi.fn>;
+  let suggestExcerpt: ReturnType<typeof vi.fn>;
   beforeEach(() => { localStorage.clear(); });
   afterEach(() => { fixture?.destroy(); TestBed.resetTestingModule(); localStorage.clear(); vi.useRealTimers(); });
 
   async function setup(article?: Article, catalog: string[] = []) {
     const params = convertToParamMap(article ? { slug: article.slug } : {});
     create = vi.fn(() => of(base)); update = vi.fn(() => of(base));
+    suggestExcerpt = vi.fn(() => of({ excerpt: 'Suggested summary.' }));
     TestBed.configureTestingModule({ imports: [CreateArticleComponent], providers: [provideRouter([]),
       { provide: ActivatedRoute, useValue: { snapshot: { paramMap: params } } },
       { provide: ArticleService, useValue: { isSlugTaken: () => of(false), createArticle: create,
         updateArticle: update, getEditorBySlug: () => of(article), publishArticle: () => of(base),
-        getTags: () => of(catalog) } },
+        getTags: () => of(catalog), suggestExcerpt } },
       { provide: EditorialBoardService, useValue: { board$: new BehaviorSubject(board), loadAdminActiveBoard: () => of(board) } },
       { provide: SocketService, useValue: { onEditorialBoardUpdated: vi.fn() } },
       { provide: SidebarService, useValue: { sidebarOpen$: of(false) } },
@@ -76,6 +78,27 @@ describe('CreateArticleComponent', () => {
     await prepareSave(['campus']);
     fixture.componentInstance.onConfirmSave();
   }
+
+  it('only suggests from the stored published article and applies the result without saving', async () => {
+    const component = await setup({ ...base, status: 'Published' });
+    component.form.controls.content.setValue('Unsaved body');
+    component.suggestExcerpt();
+    expect(suggestExcerpt).toHaveBeenCalledExactlyOnceWith(base.id);
+    expect(component.form.controls.excerpt.value).toBe(base.excerpt);
+    expect(component.excerptSuggestion()).toBe('Suggested summary.');
+    component.applyExcerptSuggestion();
+    expect(component.form.controls.excerpt.value).toBe('Suggested summary.');
+    expect(component.form.controls.excerpt.dirty).toBe(true);
+    expect(component.excerptSuggestion()).toBe('');
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('rejects suggestions for a stored draft even if the form status is changed', async () => {
+    const component = await setup(base);
+    component.form.controls.status.setValue('Published');
+    component.suggestExcerpt();
+    expect(suggestExcerpt).not.toHaveBeenCalled();
+  });
 
   it('adds an external name with commas using Enter and saves it separately from staff IDs', async () => {
     const component = await setup();

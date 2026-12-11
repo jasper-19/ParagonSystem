@@ -152,6 +152,28 @@
                   sm:resize-y"
           ></textarea>
         <p class="text-xs text-slate-500">Short description for previews and SEO</p>
+        @if (canSuggestExcerpt()) {
+          <button type="button" class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-[#000035] disabled:opacity-60"
+            [disabled]="suggestingExcerpt()" (click)="suggestExcerpt()">
+            {{ suggestingExcerpt() ? 'Generating suggestion…' : 'Suggest excerpt' }}
+          </button>
+          <p class="text-xs text-slate-600">Uses the published version of this article.</p>
+          <div aria-live="polite">
+            @if (excerptSuggestionError()) {
+              <p class="text-sm text-slate-700">{{ excerptSuggestionError() }}</p>
+            }
+            @if (excerptSuggestion(); as suggestion) {
+              <div class="space-y-2 rounded-lg border border-slate-200 p-3 text-sm text-[#000035]">
+                <p class="font-semibold">AI suggestion</p>
+                <p>{{ suggestion }}</p>
+                <div class="flex flex-wrap gap-3">
+                  <button type="button" class="font-semibold underline" (click)="applyExcerptSuggestion()">Use suggestion</button>
+                  <button type="button" class="underline" (click)="dismissExcerptSuggestion()">Dismiss</button>
+                </div>
+              </div>
+            }
+          </div>
+        }
       </div>
 
       <!-- Content -->
