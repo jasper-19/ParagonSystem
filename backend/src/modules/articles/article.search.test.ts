@@ -1,0 +1,104 @@
+import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import test from "node:test";
+import { promisify } from "node:util";
+import { Client } from "pg";
+
+const run = promisify(execFile);
+
+test("published article search ranks exact titles and searches visible article text on a migrated PostgreSQL database", {
+  skip: process.env.ARTICLE_SEARCH_LOCAL_DB_TESTS !== "1",
+}, async () => {
+  const { DB_HOST, DB_PORT, DB_USER, DB_NAME, DB_PASSWORD } = process.env;
+  assert.equal(process.env.NODE_ENV, "test");
+  assert.equal(DB_HOST, "127.0.0.1");
+  assert.equal(DB_USER, "paragon_test");
+  assert.equal(DB_NAME, "paragon_test");
+  const port = Number(DB_PORT);
+  assert.ok(Number.isInteger(port) && port > 0 && port <= 65535, "Set DB_PORT to an explicit local test port");
+  const database = `paragon_search_${randomUUID().replace(/-/g, "")}`;
+  const owner = new Client({
+    host: DB_HOST,
+    port,
+    user: DB_USER,
+    database: DB_NAME,
+    password: DB_PASSWORD ?? "",
+    connectionTimeoutMillis: 5000,
+  });
+
+  await owner.connect();
+  try {
+    await owner.query(`CREATE DATABASE ${database} TEMPLATE template0`);
+    try {
+      const migrate = () => run(process.execPath, ["--import", "tsx", "src/scripts/migrate.ts"], {
+        env: { ...process.env, DB_NAME: database, DB_PASSWORD: DB_PASSWORD ?? "" },
+        timeout: 60_000,
+      });
+      await migrate();
+      process.env.DB_NAME = database;
+      process.env.DB_PASSWORD = DB_PASSWORD ?? "";
+      const { default: pool } = await import("../../config/db");
+      try {
+        const { findAllCards } = await import("./article.repository");
+        const search = async (term: string) => (await findAllCards({
+          search: term,
+          status: "Published",
+          limit: 20,
+        })).map((article) => article.slug);
+
+        // Simulate rows present before search was installed, then rerun the real migration.
+        await pool.query(`
+          ALTER TABLE articles DISABLE TRIGGER articles_refresh_search;
+          INSERT INTO articles (slug, title, excerpt, content, author, category, tags, status, published_at)
+          VALUES
+            ('archive-title', 'Pahayagang Campus', 'A look back', '<p>Old coverage</p>',
+              'Fixture Writer', 'News', '{}', 'Published', '2025-01-01'),
+            ('body-match', 'Aklatan Update', 'An update for readers',
+              '<p title="attributefixture">Pahayagang</p><p>Campus. Bukas ang bagong reading room.</p>
+                <script type="text/plain">scriptfixture</script><style>.stylefixture{}</style>',
+              'Fixture Writer', 'News', '{}', 'Published', '2026-02-01'),
+            ('author-tag', 'Student Feature', 'A feature for readers', '<p>More news</p>',
+              'Ligaya Abad', 'Feature', ARRAY['Gonzaga'], 'Published', '2026-02-01'),
+            ('older-tie', 'First Bulletin', 'Introduction', '<p>Tiebreakfixture</p>',
+              'Fixture Writer', 'News', '{}', 'Published', '2025-01-01'),
+            ('newer-tie', 'Second Bulletin', 'Introduction', '<p>Tiebreakfixture</p>',
+              'Fixture Writer', 'News', '{}', 'Published', '2026-01-01'),
+            ('draft-title', 'Pahayagang Campus', 'Draft introduction', '<p>bagong reading</p>',
+              'Ligaya Abad', 'News', ARRAY['Gonzaga'], 'Draft', NULL),
+            ('archived-title', 'Pahayagang Campus', 'Archived introduction', '<p>bagong reading</p>',
+              'Ligaya Abad', 'News', ARRAY['Gonzaga'], 'Archived', '2026-02-01');
+          ALTER TABLE articles ENABLE TRIGGER articles_refresh_search;
+        `);
+        assert.deepEqual(await search("bagong reading"), []);
+        await migrate();
+
+        assert.deepEqual(await search("pahayagang campus"), ["archive-title", "body-match"]);
+        assert.deepEqual(await search("bagong reading"), ["body-match"]);
+        assert.deepEqual(await search("Gonzaga"), ["author-tag"]);
+        assert.deepEqual(await search("Ligaya Abad"), ["author-tag"]);
+        assert.deepEqual(await search("gaya Ab"), ["author-tag"]);
+        assert.deepEqual(await search("Tiebreakfixture"), ["newer-tie", "older-tie"]);
+        for (const term of ["attributefixture", "scriptfixture", "stylefixture"]) {
+          assert.deepEqual(await search(term), [], term);
+        }
+
+        await pool.query("UPDATE articles SET content = '<p>Bukas ang study hall.</p>' WHERE slug = 'body-match'");
+        assert.deepEqual(await search("bagong reading"), []);
+        assert.deepEqual(await search("study hall"), ["body-match"]);
+
+        await pool.query("UPDATE articles SET status = 'Archived' WHERE slug = 'body-match'");
+        assert.deepEqual(await search("study hall"), []);
+      } finally {
+        await pool.end();
+      }
+    } finally {
+      await owner.query(`DROP DATABASE ${database}`);
+    }
+  } finally {
+    if (DB_PASSWORD === undefined) delete process.env.DB_PASSWORD;
+    else process.env.DB_PASSWORD = DB_PASSWORD;
+    process.env.DB_NAME = DB_NAME;
+    await owner.end();
+  }
+});

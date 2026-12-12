@@ -916,6 +916,55 @@ CREATE INDEX IF NOT EXISTS idx_special_issues_media_cover ON public.special_issu
 CREATE INDEX IF NOT EXISTS idx_special_issues_media_pdf ON public.special_issues (md5(pdf_url));
 CREATE INDEX IF NOT EXISTS idx_media_files_storage_path ON public.media_files (storage_path);
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
+-- Keep search terms out of draft and archived rows, including after withdrawal.
+CREATE OR REPLACE FUNCTION paragon_internal.refresh_article_search()
+RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+DECLARE body_text text;
+BEGIN
+  NEW.search_vector := NULL;
+  IF lower(NEW.status::text) = 'published' THEN
+    body_text := regexp_replace(coalesce(NEW.content, ''), '<(script|style)\M[^>]*>.*?</\1\s*>', ' ', 'gi');
+    body_text := regexp_replace(body_text, '<!--.*?-->', ' ', 'g');
+    body_text := regexp_replace(body_text, $tag$<("[^"]*"|'[^']*'|[^"'>])*>|&nbsp;$tag$, ' ', 'gi');
+    NEW.search_vector :=
+      setweight(to_tsvector('simple', coalesce(NEW.title, '')), 'A') ||
+      setweight(to_tsvector('simple', coalesce(NEW.author, '')), 'B') ||
+      setweight(to_tsvector('simple', coalesce(array_to_string(NEW.tags, ' '), '')), 'B') ||
+      setweight(to_tsvector('simple', coalesce(NEW.excerpt, '')), 'C');
+    BEGIN
+      NEW.search_vector := NEW.search_vector || setweight(to_tsvector('simple', body_text), 'D');
+    EXCEPTION WHEN program_limit_exceeded THEN
+      -- Preserve publication and metadata search for exceptionally large vectors.
+      NEW.search_vector := NEW.search_vector || setweight(to_tsvector('simple', left(body_text, 50000)), 'D');
+    END;
+  END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION paragon_internal.refresh_article_search() FROM PUBLIC;
+
+DO $$
+DECLARE trgm_schema name;
+BEGIN
+  -- Minimal legacy schemas can lack the article body and other search fields.
+  IF (SELECT count(*) FROM pg_attribute WHERE attrelid = 'public.articles'::regclass
+      AND attname IN ('title','status','tags','author','excerpt','content') AND NOT attisdropped) = 6 THEN
+    ALTER TABLE public.articles ADD COLUMN IF NOT EXISTS search_vector tsvector;
+    DROP TRIGGER IF EXISTS articles_refresh_search ON public.articles;
+    CREATE TRIGGER articles_refresh_search BEFORE INSERT OR UPDATE OF title, status, tags, author, excerpt, content, search_vector
+      ON public.articles FOR EACH ROW EXECUTE FUNCTION paragon_internal.refresh_article_search();
+    UPDATE public.articles SET search_vector = NULL
+      WHERE lower(status::text) = 'published' AND search_vector IS NULL;
+    CREATE INDEX IF NOT EXISTS idx_articles_search_vector ON public.articles USING gin (search_vector)
+      WHERE search_vector IS NOT NULL;
+    -- Preserve the modal's substring matching while readers type partial names.
+    SELECT n.nspname INTO STRICT trgm_schema FROM pg_extension e JOIN pg_namespace n ON n.oid = e.extnamespace
+      WHERE e.extname = 'pg_trgm';
+    EXECUTE format('CREATE INDEX IF NOT EXISTS idx_articles_search_preview ON public.articles USING gin
+      (title %1$I.gin_trgm_ops, excerpt %1$I.gin_trgm_ops, author %1$I.gin_trgm_ops)
+      WHERE search_vector IS NOT NULL', trgm_schema);
+  END IF;
+END $$;
 DO $$
 DECLARE trgm_schema name;
 BEGIN

@@ -316,7 +316,18 @@ export async function findAllCards(filters: FindAllFilters = {}) {
   if (filters.category) push("LOWER(category::text) = LOWER(?)", filters.category);
   if (typeof filters.featured === "boolean") push("featured = ?", filters.featured);
 
-  if (filters.search) {
+  const term = filters.search?.trim();
+  let relevance = "";
+  if (term && filters.status?.toLowerCase() === "published") {
+    values.push(term);
+    const query = `$${values.length}::text`;
+    const keywords = `plainto_tsquery('simple', ${query})`;
+    values.push(`%${term.replace(/[\\%_]/g, "\\$&")}%`);
+    const partial = `$${values.length}`;
+    where.push(`search_vector IS NOT NULL AND (search_vector @@ ${keywords}
+      OR title ILIKE ${partial} OR excerpt ILIKE ${partial} OR author ILIKE ${partial})`);
+    relevance = `(lower(title) = lower(${query})) DESC, ts_rank(search_vector, ${keywords}) DESC, `;
+  } else if (filters.search) {
     values.push(`%${filters.search}%`);
     const p = `$${values.length}`;
     where.push(`(title ILIKE ${p} OR excerpt ILIKE ${p} OR author ILIKE ${p})`);
@@ -347,6 +358,7 @@ export async function findAllCards(filters: FindAllFilters = {}) {
       break;
   }
 
+  if (!filters.sort && relevance) orderBy = relevance + orderBy;
   values.push(limit, offset);
   const limitParam = `$${values.length - 1}`;
   const offsetParam = `$${values.length}`;

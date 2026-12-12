@@ -84,9 +84,14 @@ export const getArticles =  asyncHandler(
         if (limit !== undefined) filters.limit = limit;
         if (tags !== undefined) filters.tags = tags;
 
+        if (search) res.set("Cache-Control", "no-store");
+        if (search && search.length > 255) {
+          res.status(400).json({ error: "Search is limited to 255 characters." });
+          return;
+        }
         const articles = await service.getArticles(filters);
-        
-        setPublicCache(res);
+
+        if (!search) setPublicCache(res);
         res.json(articles);
     }
 );

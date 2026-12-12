@@ -58,7 +58,12 @@ test('public slug/feed/preview/list endpoints never expose drafts, and admin edi
     for (const status of ['Draft', 'Archived', 'Scheduled']) {
       assert.equal((await fetch(`${base}?status=${status}`)).status, 400);
     }
-    await fetch(base);
+    const browse = await fetch(base);
+    assert.match(browse.headers.get('cache-control') ?? '', /^public/);
+    const search = await fetch(base + '?search=campus');
+    assert.equal(search.status, 200);
+    assert.equal(search.headers.get('cache-control'), 'no-store');
+    assert.equal((await fetch(base + '?search=' + 'a'.repeat(256))).status, 400);
     assert.ok(statements.some(entry => /LOWER\(status::text\) = LOWER\(\$\d+\)/.test(entry.sql) && entry.values.includes('Published')));
     assert.equal((await fetch(`${base}/admin/by-slug/draft-story`)).status, 401);
     const staffToken = signAuthToken({ subject: 'env-admin', role: 'staff' });

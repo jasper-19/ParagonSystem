@@ -522,7 +522,6 @@ private fetchHomepageFeed(): Observable<HomepageFeed> {
       page: 1,
       limit: 8,
       search: query,
-      sort:  'latest',
     });
   }
 
