@@ -6,6 +6,7 @@ import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angul
 import { BehaviorSubject, of } from 'rxjs';
 import { vi } from 'vitest';
 import { CreateArticleComponent } from './create-article';
+import { EditorialSuggestions } from './editorial-suggestions';
 import { ArticleService } from '../../../../../core/services/article.service';
 import { EditorialBoardService } from '../../../../../core/services/editorial-board.service';
 import { SocketService } from '../../../../../core/services/socket.service';
@@ -54,7 +55,7 @@ describe('CreateArticleComponent', () => {
     // Keep the real form template and credit controls; unrelated editors and
     // media pickers do not need HTTP or upload setup in these regression tests.
     TestBed.overrideComponent(CreateArticleComponent, { set: {
-      imports: [CommonModule, ReactiveFormsModule, StubArticleEditor], schemas: [NO_ERRORS_SCHEMA],
+      imports: [CommonModule, ReactiveFormsModule, StubArticleEditor, EditorialSuggestions], schemas: [NO_ERRORS_SCHEMA],
     } });
     fixture = TestBed.createComponent(CreateArticleComponent);
     vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
@@ -78,6 +79,49 @@ describe('CreateArticleComponent', () => {
     await prepareSave(['campus']);
     fixture.componentInstance.onConfirmSave();
   }
+
+  it('previews editorial options and applies them without saving or regenerating the URL', async () => {
+    const component = await setup({ ...base, status: 'Published' });
+    const service = TestBed.inject(ArticleService);
+    service.suggestEditorial = vi.fn(() => of({ suggestions: ['Campus news'] }));
+    component.onSlugInput();
+    fixture.detectChanges();
+    const click = (label: string) => {
+      const buttons = Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('app-editorial-suggestions button'));
+      buttons.find(button => button.textContent.trim() === label)!.click();
+      fixture.detectChanges();
+    };
+    click('Suggest headlines');
+    expect(component.form.controls.title.value).toBe(base.title);
+    click('Use headline');
+    expect(component.form.controls.title.value).toBe('Campus news');
+    expect(component.form.controls.slug.value).toBe(base.slug);
+    click('Suggest SEO description');
+    expect(component.form.controls.seoDescription.value).toBe('');
+    click('Use description');
+    expect(component.form.controls.seoDescription.value).toBe('Campus news');
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('reviews only the selected published range and leaves rich text intact', async () => {
+    const component = await setup({ ...base, status: 'Published' });
+    const service = TestBed.inject(ArticleService);
+    service.getEditorialSource = vi.fn(() => of({ text: 'Campus news today', sourceHash: 'hash' }));
+    service.suggestEditorial = vi.fn(() => of({ suggestions: ['News today'] }));
+    component.form.controls.content.setValue('<p>Unsaved text</p>');
+    fixture.detectChanges();
+    const panel = fixture.nativeElement.querySelector('app-editorial-suggestions[kind="grammar"]');
+    panel.querySelector('button').click();
+    fixture.detectChanges();
+    panel.querySelector('textarea').setSelectionRange(7, 17);
+    panel.querySelector('button').click();
+    fixture.detectChanges();
+    expect(service.suggestEditorial).toHaveBeenCalledExactlyOnceWith(base.id,
+      { kind: 'grammar', start: 7, end: 17, sourceHash: 'hash' });
+    expect(panel.textContent).toContain('News today');
+    expect(component.form.controls.content.value).toBe('<p>Unsaved text</p>');
+    expect(update).not.toHaveBeenCalled();
+  });
 
   it('only suggests from the stored published article and applies the result without saving', async () => {
     const component = await setup({ ...base, status: 'Published' });

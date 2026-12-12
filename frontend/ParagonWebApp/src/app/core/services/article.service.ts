@@ -618,6 +618,17 @@ private fetchArticleFeed(
     return this.http.get<string[]>(`${this.api}/tags`);
   }
 
+  getEditorialSource(id: string) {
+    return this.http.get<{ text: string; sourceHash: string }>(`${this.api}/${id}/editorial-source`);
+  }
+
+  suggestEditorial(id: string, request:
+    | { kind: 'headlines' | 'seo' }
+    | { kind: 'grammar'; sourceHash: string; start: number; end: number }
+  ) {
+    return this.http.post<{ suggestions: string[] }>(`${this.api}/${id}/editorial-suggestion`, request);
+  }
+
   suggestExcerpt(id: string): Observable<{ excerpt: string }> {
     return this.http.post<{ excerpt: string }>(`${this.api}/${id}/excerpt-suggestion`, {});
   }

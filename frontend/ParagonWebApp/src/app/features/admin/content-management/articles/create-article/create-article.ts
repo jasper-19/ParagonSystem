@@ -1,4 +1,5 @@
 import { PageLoaderComponent } from '../../../../../shared/components/page-loader/page-loader';
+import { EditorialSuggestions } from './editorial-suggestions';
 import { Component, DestroyRef, inject, signal, ElementRef, HostListener, computed, OnDestroy } from '@angular/core';
 import { CommonModule, DOCUMENT } from '@angular/common';
 import {
@@ -47,7 +48,7 @@ type SelectedCredit = {
 @Component({
   selector: 'app-create-article',
   standalone: true,
-  imports: [PageLoaderComponent, CommonModule, ReactiveFormsModule, RichTextEditorComponent, ConfirmationModal, CoverImagSelectorComponent, ErrorModal],
+  imports: [PageLoaderComponent, CommonModule, ReactiveFormsModule, RichTextEditorComponent, ConfirmationModal, CoverImagSelectorComponent, ErrorModal, EditorialSuggestions],
   templateUrl: './create-article.html',
   styleUrl: './create-article.scss'
 })
@@ -69,10 +70,24 @@ export class CreateArticleComponent implements OnDestroy {
   readonly initialLoading = signal(false);
   readonly isEditMode = computed(() => this.editingId() !== null);
   readonly originalArticle = signal<Article | null>(null);
-  readonly canSuggestExcerpt = computed(() => {
+  readonly publishedSource = computed(() => {
     const article = this.originalArticle();
-    return !!article && article.id === this.editingId() && article.status === 'Published';
+    return article && article.id === this.editingId() && article.status === 'Published' ? article : null;
   });
+  readonly canSuggestExcerpt = computed(() => !!this.publishedSource());
+  private applyingHeadline = false;
+
+  applyEditorialSuggestion(field: 'title' | 'seoDescription', text: string): void {
+    if (!this.publishedSource()) return;
+    const control = this.form.controls[field];
+    this.applyingHeadline = field === 'title';
+    try {
+      control.setValue(text);
+      control.markAsDirty();
+    } finally {
+      this.applyingHeadline = false;
+    }
+  }
   readonly suggestingExcerpt = signal(false);
   readonly excerptSuggestionError = signal('');
   private readonly excerptResult = signal<{ article: Article; excerpt: string } | null>(null);
@@ -608,7 +623,7 @@ private setupSlugAutoGeneration(): void {
     titleControl.valueChanges.subscribe(title => {
 
       // If slug manually edited → stop auto update
-      if (this.slugManuallyEdited()) return;
+      if (this.applyingHeadline || this.slugManuallyEdited()) return;
 
       const generated = this.generateSlug(title);
       slugControl.setValue(generated, { emitEvent: false });

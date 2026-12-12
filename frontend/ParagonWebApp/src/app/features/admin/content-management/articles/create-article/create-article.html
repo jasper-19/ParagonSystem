@@ -92,6 +92,10 @@
                  focus:ring-4 focus:ring-[#f4b400]/10 focus:border-[#f4b400] focus:outline-none
                  transition-all duration-200 text-lg font-semibold placeholder:text-slate-400"
         />
+        @if (publishedSource(); as article) {
+          <app-editorial-suggestions kind="headlines" [article]="article"
+            (chosen)="applyEditorialSuggestion('title', $event)" />
+        }
         <div class="editor-secondary-field space-y-3">
           <div class="flex items-center gap-2">
             <svg class="w-5 h-5 text-[#F4B400]" fill="currentColor" viewBox="0 0 20 20">
@@ -189,6 +193,9 @@
         <div class="editor-canvas" role="group" aria-labelledby="article-content-label">
           <app-rich-text-editor formControlName="content" class="overflow-x-auto"></app-rich-text-editor>
         </div>
+        @if (publishedSource(); as article) {
+          <app-editorial-suggestions kind="grammar" [article]="article" />
+        }
       </div>
 
       <section class="editor-tile space-y-3" aria-labelledby="search-preview-heading">
@@ -198,6 +205,10 @@
           aria-describedby="article-seo-description-help"
           class="w-full rounded-xl border-2 border-slate-200 px-4 py-3 focus:border-[#F4B400] focus:outline-none"
           placeholder="Leave blank to use the article excerpt"></textarea>
+        @if (publishedSource(); as article) {
+          <app-editorial-suggestions kind="seo" [article]="article"
+            (chosen)="applyEditorialSuggestion('seoDescription', $event)" />
+        }
         <p id="article-seo-description-help" class="text-xs text-slate-500">Up to 300 characters. Search engines may choose a different snippet.</p>
         <label for="article-language" class="block text-sm font-medium">Article language</label>
         <select id="article-language" formControlName="language" class="w-full rounded-xl border-2 border-slate-200 px-4 py-3 focus:border-[#F4B400] focus:outline-none">

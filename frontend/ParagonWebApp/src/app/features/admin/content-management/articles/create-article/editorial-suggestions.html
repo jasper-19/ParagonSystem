@@ -1,0 +1,42 @@
+@if (!source()) {
+  <button type="button" [disabled]="busy()" (click)="request()">
+    @switch (kind()) {
+      @case ('seo') { Suggest SEO description }
+      @case ('headlines') { Suggest headlines }
+      @case ('grammar') { Review grammar and style }
+    }
+  </button>
+  <p class="mt-1 text-xs text-slate-600">Uses the published version.</p>
+}
+@if (source(); as published) {
+  <label for="published-passage" class="block font-semibold">Select up to 1,500 characters from the published article</label>
+  <textarea #passage id="published-passage" readonly rows="7" [value]="published.text"
+    class="my-2 w-full rounded-lg border border-slate-300 p-3"></textarea>
+  <button type="button" [disabled]="busy()" (click)="review(passage)">Review selection</button>
+}
+<div role="status" class="mt-2 space-y-2">
+  @if (busy()) { <p>Loading…</p> }
+  @if (message()) { <p>{{ message() }}</p> }
+  @if (suggestions().length) {
+    @if (kind() === 'grammar') {
+      <div class="grid gap-3 md:grid-cols-2">
+        <div><strong>Published passage</strong><p>{{ original() }}</p></div>
+        <div><strong>AI suggestion</strong><p>{{ suggestions()[0] }}</p></div>
+      </div>
+      <button type="button" (click)="copy(suggestions()[0])">Copy suggestion</button>
+    } @else {
+      <strong>AI suggestions</strong>
+      @for (text of suggestions(); track $index) {
+        <div class="space-y-2 rounded-lg border border-slate-200 p-3">
+          <p>{{ text }}</p>
+          <button type="button" (click)="chosen.emit(text); dismiss()">
+            {{ kind() === 'seo' ? 'Use description' : 'Use headline' }}
+          </button>
+        </div>
+      }
+    }
+  }
+</div>
+@if (suggestions().length || source() || message()) {
+  <button type="button" class="mt-2" (click)="dismiss()">Dismiss</button>
+}

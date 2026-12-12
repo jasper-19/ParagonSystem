@@ -12,7 +12,7 @@ import {
 import { publicCache } from "../../middlewares/cache";
 import { idParamSchema } from "../../schemas/common.schema";
 import { asyncHandler } from "../../utils/asyncHandler";
-import { suggestArticleExcerpt } from "./article-excerpt";
+import { editorialSuggestionSchema, getEditorialSource, suggestArticleExcerpt, suggestEditorial } from "./article-excerpt";
 
 import { sitemapHandler, sitemapCountHandler, resolveArticleSlug } from "./article-seo";
 
@@ -121,6 +121,29 @@ router.post(
   validateParams(idParamSchema),
   asyncHandler(async (req, res) => {
     res.json(await suggestArticleExcerpt(String(req.params.id)));
+  })
+);
+
+router.get(
+  "/:id/editorial-source",
+  noStore,
+  authenticate,
+  requireAdmin,
+  validateParams(idParamSchema),
+  asyncHandler(async (req, res) => {
+    res.json(await getEditorialSource(String(req.params.id)));
+  })
+);
+
+router.post(
+  "/:id/editorial-suggestion",
+  noStore,
+  authenticate,
+  requireAdmin,
+  validateParams(idParamSchema),
+  validate(editorialSuggestionSchema),
+  asyncHandler(async (req, res) => {
+    res.json(await suggestEditorial(String(req.params.id), req.body));
   })
 );
 
