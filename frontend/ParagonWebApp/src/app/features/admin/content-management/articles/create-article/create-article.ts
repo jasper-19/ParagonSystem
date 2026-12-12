@@ -96,6 +96,50 @@ export class CreateArticleComponent implements OnDestroy {
     return this.canSuggestExcerpt() && result?.article === this.originalArticle() ? result.excerpt : '';
   });
 
+  readonly classifying = signal(false);
+  readonly classificationError = signal('');
+  readonly classification = signal<{ article: Article; category?: ArticleCategory; tags: string[] } | null>(null);
+
+  suggestClassification(): void {
+    const article = this.publishedSource();
+    if (!article || this.classifying() || this.isSubmitting()) return;
+    this.classifying.set(true);
+    this.classification.set(null);
+    this.classificationError.set('');
+    this.articleService.suggestClassification(article.id).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.classifying.set(false)),
+    ).subscribe({
+      next: result => {
+        if (this.publishedSource() !== article) return;
+        const category = this.categories.find(value => value === result.category);
+        const tags: string[] = [];
+        for (const raw of result.tags) {
+          const tag = cleanTag(raw);
+          if (isValidNewTag(tag) && !tags.some(value => sameArticleTag(value, tag))) tags.push(tag);
+          if (tags.length === 5) break;
+        }
+        this.classification.set({ article, category, tags });
+      },
+      error: () => {
+        if (this.publishedSource() === article) {
+          this.classificationError.set('Suggestions unavailable. You can still choose a category and tags manually.');
+        }
+      },
+    });
+  }
+
+  applyCategory(category: ArticleCategory): void {
+    const control = this.form.controls.category;
+    control.setValue(category);
+    control.markAsDirty();
+  }
+
+  remainingClassificationTags(tags: string[]): string[] {
+    const selected = this.form.controls.tags.value;
+    return tags.filter(tag => !selected.some(value => sameArticleTag(value, tag)));
+  }
+
   suggestExcerpt(): void {
     const article = this.originalArticle();
     if (!article || !this.canSuggestExcerpt() || this.suggestingExcerpt()) return;

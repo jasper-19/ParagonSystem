@@ -622,6 +622,12 @@ private fetchArticleFeed(
     return this.http.get<{ text: string; sourceHash: string }>(`${this.api}/${id}/editorial-source`);
   }
 
+  suggestClassification(id: string) {
+    return this.http.post<{ category: string | null; tags: string[] }>(
+      `${this.api}/${id}/classification-suggestion`, {},
+    );
+  }
+
   suggestEditorial(id: string, request:
     | { kind: 'headlines' | 'seo' }
     | { kind: 'grammar'; sourceHash: string; start: number; end: number }

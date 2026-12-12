@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { z } from "zod";
 import rateLimit from "express-rate-limit";
 import * as controller from "./article.controller";
 import { validate, validateParams } from "../../middlewares/validate";
@@ -12,7 +13,7 @@ import {
 import { publicCache } from "../../middlewares/cache";
 import { idParamSchema } from "../../schemas/common.schema";
 import { asyncHandler } from "../../utils/asyncHandler";
-import { editorialSuggestionSchema, getEditorialSource, suggestArticleExcerpt, suggestEditorial } from "./article-excerpt";
+import { editorialSuggestionSchema, getEditorialSource, suggestArticleExcerpt, suggestClassification, suggestEditorial } from "./article-excerpt";
 
 import { sitemapHandler, sitemapCountHandler, resolveArticleSlug } from "./article-seo";
 
@@ -144,6 +145,18 @@ router.post(
   validate(editorialSuggestionSchema),
   asyncHandler(async (req, res) => {
     res.json(await suggestEditorial(String(req.params.id), req.body));
+  })
+);
+
+router.post(
+  "/:id/classification-suggestion",
+  noStore,
+  authenticate,
+  requireAdmin,
+  validateParams(idParamSchema),
+  validate(z.strictObject({})),
+  asyncHandler(async (req, res) => {
+    res.json(await suggestClassification(String(req.params.id)));
   })
 );
 

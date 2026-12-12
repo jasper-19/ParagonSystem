@@ -80,6 +80,39 @@ describe('CreateArticleComponent', () => {
     fixture.componentInstance.onConfirmSave();
   }
 
+  it('keeps classification suggestions off draft articles', async () => {
+    await setup(base);
+    expect(fixture.nativeElement.querySelector('[data-classification]')).toBeNull();
+  });
+
+  it('applies published category and tag choices individually within the editor limit', async () => {
+    const component = await setup({ ...base, status: 'Published' });
+    const service = TestBed.inject(ArticleService);
+    service.suggestClassification = vi.fn(() => of({
+      category: 'Sports', tags: ['CAMPUS', 'CHED', 'Commission on Higher Education', 'Football', 'Teams'],
+    }));
+    const buttons = () => Array.from<HTMLButtonElement>(fixture.nativeElement.querySelectorAll('[data-classification] button'));
+    const click = (label: string) => {
+      buttons().find(button => button.textContent.trim() === label)!.click();
+      fixture.detectChanges();
+    };
+    fixture.detectChanges();
+    click('Suggest category and tags');
+    expect(service.suggestClassification).toHaveBeenCalledExactlyOnceWith(base.id);
+    expect(component.form.controls.category.value).toBe('News');
+    expect(component.form.controls.tags.value).toEqual(['campus']);
+    expect(buttons().map(button => button.textContent.trim())).toEqual([
+      'Suggest category and tags', 'Use Sports', '+ CHED', '+ Football', '+ Teams', 'Dismiss',
+    ]);
+    click('+ Football');
+    click('Use Sports');
+    click('+ CHED');
+    click('+ Teams');
+    expect(component.form.controls.category.value).toBe('Sports');
+    expect(component.form.controls.tags.value).toEqual(['campus', 'Football', 'CHED']);
+    expect(update).not.toHaveBeenCalled();
+  });
+
   it('previews editorial options and applies them without saving or regenerating the URL', async () => {
     const component = await setup({ ...base, status: 'Published' });
     const service = TestBed.inject(ArticleService);

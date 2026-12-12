@@ -38,8 +38,11 @@ test("article editorial routes use only the current stored published source", as
   const database = t.mock.method(db, "query", async (sql: string, params: string[]) => {
     assert.match(sql.trim(), /^SELECT\s/);
     assert.match(sql, /FROM\s+articles\b/i);
-    assert.match(sql, /\bid\s*=\s*\$1\b/i);
     assert.match(sql, /LOWER\(status::text\)\s*=\s*'published'/i);
+    if (/UNNEST\(tags\)/i.test(sql)) {
+      return { rows: [{ tag: "Campus Story" }, { tag: "CHED" }] };
+    }
+    assert.match(sql, /\bid\s*=\s*\$1\b/i);
     assert.equal(params.length, 1);
     return { rows: params[0] === id ? [article] : [] };
   });
@@ -167,6 +170,41 @@ test("article editorial routes use only the current stored published source", as
       assert.equal(provider.mock.callCount(), 1);
     } finally {
       article.content = original;
+    }
+  });
+
+  await t.test("classification uses one published-only request and canonicalizes tags before applying the limit", async () => {
+    const classify = (articleId: string, token?: string, body = {}) =>
+      localFetch(base + "/" + articleId + "/classification-suggestion", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(token && { Authorization: "Bearer " + token }) },
+        body: JSON.stringify(body),
+      });
+    const before = provider.mock.callCount();
+    assert.equal((await classify(id)).status, 401);
+    assert.equal((await classify(id, staff)).status, 403);
+    assert.equal((await classify(id, admin, { title: "Draft" })).status, 400);
+    assert.equal((await classify(unpublishedId, admin)).status, 404);
+    assert.equal(provider.mock.callCount(), before);
+
+    providerReply = () => generated(JSON.stringify({
+      category: "News",
+      tags: [" campus  story ", "Ｃampus Story", "Commission on Higher Education", "CHED", "!!!",
+        "invalid,tag", "X".repeat(51), "School", "Exam", "Awards", "Extra"],
+    }));
+    const response = await classify(id, admin);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get("cache-control") ?? "", /no-store/);
+    assert.equal(provider.mock.callCount(), before + 1);
+    assert.deepEqual(await response.json(), { category: "News", tags: ["Campus Story", "CHED", "School", "Exam", "Awards"] });
+    const source = JSON.parse(userMessage);
+    assert.equal(source.title, article.title);
+    assert.ok(source.body.length <= 8000);
+    assert.deepEqual(source.existingTags, ["Campus Story"]);
+    assert.ok(source.categories.includes("News"));
+    for (const invalid of ["invalid JSON", '{"category":"Invented","tags":[]}', '{"category":null,"tags":[1]}']) {
+      providerReply = () => generated(invalid);
+      assert.equal((await classify(id, admin)).status, 503);
     }
   });
 

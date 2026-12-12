@@ -392,6 +392,47 @@
           }
         </select>
 
+        @if (publishedSource(); as article) {
+          <div class="mt-3 space-y-2 text-sm" aria-live="polite" data-classification>
+            <button type="button" class="rounded-lg border border-slate-300 px-3 py-2 font-semibold text-[#000035] disabled:opacity-60"
+              [disabled]="classifying() || isSubmitting()" (click)="suggestClassification()">
+              {{ classifying() ? 'Checking published article…' : 'Suggest category and tags' }}
+            </button>
+            @if (classificationError()) {
+              <p class="text-red-700">{{ classificationError() }}</p>
+            }
+            @if (classification(); as result) {
+              @if (result.article === article) {
+                <p class="text-slate-600">Based on the published version</p>
+                @if (result.category; as category) {
+                  @if (category === form.controls.category.value) {
+                    <p>{{ category }} is already selected.</p>
+                  } @else {
+                    <button type="button" class="rounded-lg bg-[#000035] px-3 py-2 text-white"
+                      [disabled]="isSubmitting()" (click)="applyCategory(category)">Use {{ category }}</button>
+                  }
+                }
+                @let remainingTags = remainingClassificationTags(result.tags);
+                <div class="flex flex-wrap gap-2">
+                  @for (tag of remainingTags; track tag) {
+                      <button type="button" class="rounded-full border border-slate-300 px-3 py-2 text-[#000035] disabled:opacity-60"
+                        [disabled]="isSubmitting() || form.controls.tags.value.length >= MAX_SELECTED"
+                        (click)="addTag(tag)">+ {{ tag }}</button>
+                  }
+                </div>
+                @if (!remainingTags.length && result.tags.length) {
+                  <p>All suggested tags are selected.</p>
+                } @else if (!result.category && !remainingTags.length) {
+                  <p>No suggestions found.</p>
+                } @else if (remainingTags.length && form.controls.tags.value.length >= MAX_SELECTED) {
+                  <p>Remove a selected tag to add another.</p>
+                }
+                <button type="button" class="py-2 underline" (click)="classification.set(null)">Dismiss</button>
+              }
+            }
+          </div>
+        }
+
       </div>
 
       <section class="editor-tile space-y-4" aria-labelledby="article-tags-heading">
