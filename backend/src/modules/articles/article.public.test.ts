@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import express from 'express';
 import db from '../../config/db';
 import routes from './article.routes';
+import { getArticleFeed } from './article.service';
 import { signAuthToken } from '../../security/auth-token';
 import { errorHandler } from '../../middlewares/errorHandler';
 
@@ -11,6 +12,23 @@ process.env.NODE_ENV = 'test';
 process.env.JWT_SECRET = 'public-article-regression-only-secret-at-least-32';
 afterEach(() => mock.restoreAll());
 after(async () => { await db.end(); });
+
+test('article feed keeps ranked cards in order and excludes them and the current story from Other Stories', async () => {
+  const row = (slug: string) => ({ id: slug, slug, title: slug, tags: ['Campus'], category: 'News', status: 'Published' });
+  const ranked = ['old-feature', 'new-match', 'first', 'second', 'third', 'fourth'];
+  mock.method(db, 'query', async (sql: string, values: unknown[]) => {
+    if (sql.includes('FROM article_credits')) return { rows: [] };
+    if (sql.includes('WHERE slug = $1')) return { rows: [row('current')] };
+    if (values.some(Array.isArray)) {
+      assert.ok(values.includes(6));
+      return { rows: ranked.map(row) };
+    }
+    return { rows: ['current', 'second', 'other', 'old-feature', 'another'].map(row) };
+  });
+  const feed = await getArticleFeed('current');
+  assert.deepEqual(feed.related.map(card => card.slug), ranked);
+  assert.deepEqual(feed.otherStories.map(card => card.slug), ['other', 'another']);
+});
 
 test('public slug/feed/preview/list endpoints never expose drafts, and admin editing stays protected', async () => {
   const statements: Array<{ sql: string; values: unknown[] }> = [];

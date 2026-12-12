@@ -331,12 +331,7 @@ export async function getArticleFeed(
   const used = new Set<string>([article.id]);
 
   const [relatedRaw, otherRaw, imagePreview, credits] = await Promise.all([
-    repository.findAllCards({
-      status: "Published",
-      category: article.category,
-      sort: "latest",
-      limit: ARTICLE_FEED_LIMITS.queryBuffer,
-    }),
+    repository.findRelatedCards(article, ARTICLE_FEED_LIMITS.related),
 
     repository.findAllCards({
       status: "Published",

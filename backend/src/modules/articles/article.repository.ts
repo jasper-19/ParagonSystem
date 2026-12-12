@@ -302,6 +302,39 @@ export async function findAll(filters: FindAllFilters = {}) {
   return result.rows.map(mapRow);
 }
 
+export async function findRelatedCards(
+  article: { id: string; category: string; tags: string[] },
+  limit: number
+) {
+  if (!article.tags.some(tag => tag?.trim())) {
+    const cards = await findAllCards({
+      status: "Published", category: article.category, sort: "latest", limit: limit + 1,
+    });
+    return cards.filter(card => card.id !== article.id).slice(0, limit);
+  }
+
+  // Normalize both sides in PostgreSQL so legacy casing and whitespace compare alike.
+  const result = await db.query(
+    `SELECT ${articleCardColumns}
+     FROM articles
+     CROSS JOIN LATERAL (
+       SELECT count(DISTINCT lower(btrim(tag, E' \\t\\n\\r\\f\\013'))) AS shared_tags
+       FROM unnest(articles.tags) AS candidate(tag)
+       WHERE lower(btrim(tag, E' \\t\\n\\r\\f\\013')) IN (
+         SELECT lower(btrim(source_tag, E' \\t\\n\\r\\f\\013'))
+         FROM unnest($2::text[]) AS source(source_tag)
+         WHERE btrim(source_tag, E' \\t\\n\\r\\f\\013') <> ''
+       )
+     ) AS matches
+     WHERE LOWER(status::text) = 'published' AND id <> $1
+       AND (shared_tags > 0 OR lower(category::text) = lower($3))
+     ORDER BY shared_tags DESC, published_at DESC NULLS LAST, created_at DESC, id ASC
+     LIMIT $4`,
+    [article.id, article.tags, article.category, limit]
+  );
+  return result.rows.map(mapCardRow);
+}
+
 export async function findAllCards(filters: FindAllFilters = {}) {
   const where: string[] = [];
   const values: any[] = [];

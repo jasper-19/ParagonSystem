@@ -9,7 +9,7 @@ const run = promisify(execFile);
 
 test("published article search ranks exact titles and searches visible article text on a migrated PostgreSQL database", {
   skip: process.env.ARTICLE_SEARCH_LOCAL_DB_TESTS !== "1",
-}, async () => {
+}, async (t) => {
   const { DB_HOST, DB_PORT, DB_USER, DB_NAME, DB_PASSWORD } = process.env;
   assert.equal(process.env.NODE_ENV, "test");
   assert.equal(DB_HOST, "127.0.0.1");
@@ -89,6 +89,30 @@ test("published article search ranks exact titles and searches visible article t
 
         await pool.query("UPDATE articles SET status = 'Archived' WHERE slug = 'body-match'");
         assert.deepEqual(await search("study hall"), []);
+
+        await t.test("related cards rank distinct tags across the archive before newest category fallbacks", async () => {
+          const { findBySlug, findRelatedCards } = await import("./article.repository");
+          await pool.query(`
+            UPDATE articles SET tags = ARRAY['Gonzaga', ' campus ', 'GONZAGA', ' '] WHERE slug = 'archive-title';
+            INSERT INTO articles (slug, title, excerpt, content, author, category, tags, status, published_at)
+            VALUES
+              ('old-match', 'Old match', 'Intro', '<p>Text</p>', 'Writer', 'Feature',
+               ARRAY['\tgonzaga\n', 'CAMPUS'], 'Published', '2010-01-01'),
+              ('one-match', 'One match', 'Intro', '<p>Text</p>', 'Writer', 'News',
+               ARRAY['Campus', 'CAMPUS', ' '], 'Published', '2026-04-01'),
+              ('unrelated', 'Unrelated', 'Intro', '<p>Text</p>', 'Writer', 'Feature',
+               ARRAY[' '], 'Published', '2026-05-01');
+          `);
+          const article = await findBySlug("archive-title");
+          assert.ok(article);
+          const cards = await findRelatedCards(article, 6);
+          assert.deepEqual(cards.map(card => card.slug), [
+            "old-match", "one-match", "author-tag", "newer-tie", "older-tie",
+          ]);
+          assert.deepEqual((await findRelatedCards(article, 2)).map(card => card.slug), ["old-match", "one-match"]);
+          const fallback = await findRelatedCards({ ...article, tags: [] }, 6);
+          assert.deepEqual(fallback.map(card => card.slug), ["one-match", "newer-tie", "older-tie"]);
+        });
       } finally {
         await pool.end();
       }
