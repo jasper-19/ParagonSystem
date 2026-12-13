@@ -1,4 +1,5 @@
 import * as repository from "./article.repository";
+import { queryEmbedding } from "./semantic-embeddings";
 import * as settingsService from "../settings/settings.service";
 import * as EditorialBoardService from "../editorial-board/editorial-board.service";
 import { getArticleImagePreview } from './article-image-preview';
@@ -42,6 +43,7 @@ type CreateArticleCreditPayload = {
 };
 
 export type GetArticlesFilters = {
+    semantic?: boolean;
     status?: string;
     category?: string;
     featured?: boolean;
@@ -364,6 +366,31 @@ export async function getArticleFeed(
   };
 }
 
+async function publicSearchCards(filters: GetArticlesFilters) {
+  const term = filters.search?.trim();
+  if (!filters.semantic || !term || term.length < 3 || !/[\p{L}\p{N}]/u.test(term)) {
+    return repository.findAllCards(filters);
+  }
+
+  // Evaluate strength on the first page even for small limits and later pages.
+  const page = filters.page && filters.page > 0 ? filters.page : 1;
+  const limit = filters.limit && filters.limit > 0 ? filters.limit : 50;
+  const keywords = await repository.findAllCards({
+    ...filters, page: 1, limit: page === 1 ? Math.max(3, limit) : 3,
+  });
+  if (keywords.length < 3 && !keywords.some(card => card.title.trim().toLowerCase() === term.toLowerCase())) {
+    try {
+      const embedding = await queryEmbedding(term);
+      if (embedding) return await repository.findAllCards(filters, embedding);
+    } catch {
+      // The semantic index may be unavailable while a migration rolls out.
+    }
+    // Visibility may have changed while waiting for the provider.
+    return repository.findAllCards(filters);
+  }
+  return page === 1 ? keywords.slice(0, limit) : repository.findAllCards(filters);
+}
+
 export async function getCategoryPageFeed(
   filters: GetArticlesFilters = {}
 ): Promise<CategoryPageFeed> {
@@ -378,7 +405,7 @@ export async function getCategoryPageFeed(
   };
 
   const [articles, categories, tags] = await Promise.all([
-    repository.findAllCards(articleFilters),
+    publicSearchCards(articleFilters),
     repository.findCategories(),
     repository.findTags(),
   ]);
@@ -416,7 +443,7 @@ export async function getArticles(filters: GetArticlesFilters = {}) {
     if (filters.status && filters.status.toLowerCase() !== 'published') {
       throw Object.assign(new Error('Public listings only support published articles'), { statusCode: 400 });
     }
-    const articles = await repository.findAllCards({ ...filters, status: 'Published' });
+    const articles = await publicSearchCards({ ...filters, status: 'Published' });
     return articles.map(article => ({ ...article, image: rewriteManagedMediaUrl(article.image ?? '') }));
 }
 

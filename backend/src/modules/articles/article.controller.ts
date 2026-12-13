@@ -79,6 +79,7 @@ export const getArticles =  asyncHandler(
         if (category !== undefined) filters.category = category;
         if (featured !== undefined) filters.featured = featured;
         if (search !== undefined) filters.search = search;
+        if (req.query.semantic === "true" && !res.locals.keywordOnly) filters.semantic = true;
         if (sort !== undefined) filters.sort = sort;
         if (page !== undefined) filters.page = page;
         if (limit !== undefined) filters.limit = limit;
@@ -258,9 +259,15 @@ export const getCategoryPageFeed = asyncHandler(
     if (limit !== undefined) filters.limit = limit;
     if (tags !== undefined) filters.tags = tags;
 
+    if (req.query.semantic === "true" && !res.locals.keywordOnly) filters.semantic = true;
+    if (search) res.set("Cache-Control", "no-store");
+    if (search && search.length > 255) {
+      res.status(400).json({ error: "Search is limited to 255 characters." });
+      return;
+    }
     const categoryFeed = await service.getCategoryPageFeed(filters);
 
-    setPublicCache(res);
+    if (!search) setPublicCache(res);
     res.json(categoryFeed);
   }
 );

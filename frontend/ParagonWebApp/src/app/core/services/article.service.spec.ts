@@ -34,6 +34,19 @@ describe('ArticleService realtime updates', () => {
 
   afterEach(() => http.verify());
 
+  it('sends the semantic flag on submitted searches and bypasses cached keyword results', () => {
+    service.searchArticles('campus').subscribe();
+    http.expectOne(req => req.url === api && !req.params.has('semantic')).flush([]);
+    service.searchArticles('campus', true).subscribe();
+    http.expectOne(req => req.url === api && req.params.get('semantic') === 'true').flush([]);
+    const filters = { search: 'campus', page: 1, limit: 6 };
+    const response = { ...filters, tags: [], categories: [], articles: [], hasMore: false };
+    service.getCategoryFeed(filters).subscribe();
+    http.expectOne(req => req.url === api + '/category-feed' && !req.params.has('semantic')).flush(response);
+    service.getCategoryFeed({ ...filters, semantic: true }).subscribe();
+    http.expectOne(req => req.url === api + '/category-feed' && req.params.get('semantic') === 'true').flush(response);
+  });
+
   it('refreshes active feeds when the server sends an event without a payload', () => {
     service.getHomepageFeed().subscribe();
     http.expectOne(`${api}/homepage-feed`).flush(feed);

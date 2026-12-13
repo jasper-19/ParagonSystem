@@ -9,6 +9,7 @@ export interface GetArticlesParams {
   page: number;
   limit: number;
   search?: string;
+  semantic?: boolean;
   category?: string;
   featured?: boolean;
   sort?: 'latest' | 'oldest' | 'mostViewed';

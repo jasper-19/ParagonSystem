@@ -29,8 +29,14 @@ export class CategoriesPage {
 
   readonly search = signal('');
   readonly searchQuery = signal('');
+  private readonly submittedQuery = signal('');
+  readonly submitted = computed(() => !!this.search() && this.search() === this.submittedQuery());
   readonly selectedCategory = signal<string | undefined>(undefined);
   readonly sort = signal<ArticleSortOption>('latest');
+  private readonly explicitLatest = signal(false);
+  readonly useRelevance = computed(() =>
+    this.submitted() && this.sort() === 'latest' && !this.explicitLatest()
+  );
   readonly selectedTags = signal<string[]>([], {
     equal: (previous, next) =>
       previous.length === next.length && previous.every((tag, index) => tag === next[index]),
@@ -65,7 +71,8 @@ export class CategoriesPage {
   private readonly filters = computed(() => ({
     search: this.search(),
     category: this.selectedCategory(),
-    sort: this.sort(),
+    sort: this.useRelevance() ? undefined : this.sort(),
+    semantic: this.submitted() || undefined,
     tags: this.selectedTags(),
   }));
 
@@ -85,6 +92,7 @@ export class CategoriesPage {
       const search = params.get('q')?.trim() ?? '';
       const isHistoryNavigation = this.router.currentNavigation?.()?.trigger === 'popstate';
       const isOwnSearch = pendingSearch !== undefined && (pendingSearch ?? '') === search;
+      if (isHistoryNavigation || search !== this.submittedQuery()) this.submittedQuery.set('');
       if (isHistoryNavigation || (search !== this.search() && !isOwnSearch)) {
         this.searchChanges.next(null);
         this.searchQuery.set(search);
@@ -92,6 +100,7 @@ export class CategoriesPage {
       this.search.set(search);
       this.selectedCategory.set(params.get('category')?.trim() || undefined);
       const sort = params.get('sort');
+      this.explicitLatest.set(sort === 'latest');
       this.sort.set(sort === 'oldest' || sort === 'mostViewed' ? sort : 'latest');
       this.selectedTags.set([...new Set(params.getAll('topic').filter(tag => tag.trim()))].sort());
     });
@@ -142,13 +151,26 @@ export class CategoriesPage {
   }
 
   setSort(value: string): void {
+    if (value === 'relevance' && this.submitted()) {
+      this.updateUrl({ sort: null });
+      return;
+    }
     if (value !== 'latest' && value !== 'oldest' && value !== 'mostViewed') return;
-    this.updateUrl({ sort: value === 'latest' ? null : value });
+    this.updateUrl({ sort: value === 'latest' && !this.submitted() ? null : value });
   }
 
   onSearchInput(value: string): void {
     this.searchQuery.set(value);
     this.searchChanges.next(value);
+  }
+
+  submitSearch(): void {
+    const query = this.searchQuery().trim();
+    this.searchChanges.next(null);
+    this.submittedQuery.set(query);
+    if (query !== this.search() || this.pendingQueryParams?.['q'] !== undefined) {
+      this.updateUrl({ q: query || null });
+    }
   }
 
   toggleTag(tag: string): void {

@@ -965,6 +965,84 @@ BEGIN
       WHERE search_vector IS NOT NULL', trgm_schema);
   END IF;
 END $$;
+
+-- A pending row is also the durable embedding job. Each edit gets a fresh
+-- revision so an older request cannot complete against the new article.
+CREATE TABLE IF NOT EXISTS paragon_internal.article_embeddings (
+  article_id uuid PRIMARY KEY REFERENCES public.articles(id) ON DELETE CASCADE,
+  revision uuid NOT NULL DEFAULT gen_random_uuid(),
+  embedding real[] CHECK (embedding IS NULL OR
+    (array_ndims(embedding) = 1 AND cardinality(embedding) = 1024 AND array_position(embedding, NULL) IS NULL)),
+  next_attempt_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS article_embeddings_pending
+  ON paragon_internal.article_embeddings(next_attempt_at, article_id) WHERE embedding IS NULL;
+
+-- The article writer need not have direct permission to insert or remove jobs.
+CREATE OR REPLACE FUNCTION paragon_internal.queue_article_embedding()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+BEGIN
+  IF TG_OP = 'UPDATE' AND
+     (NEW.status, NEW.title, NEW.author, NEW.category, NEW.tags, NEW.excerpt, NEW.content)
+       IS NOT DISTINCT FROM
+     (OLD.status, OLD.title, OLD.author, OLD.category, OLD.tags, OLD.excerpt, OLD.content) THEN
+    RETURN NEW;
+  END IF;
+  IF lower(NEW.status::text) = 'published' THEN
+    INSERT INTO paragon_internal.article_embeddings(article_id) VALUES (NEW.id)
+    ON CONFLICT (article_id) DO UPDATE SET
+      revision = excluded.revision, embedding = NULL, next_attempt_at = excluded.next_attempt_at;
+  ELSE
+    DELETE FROM paragon_internal.article_embeddings WHERE article_id = NEW.id;
+  END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION paragon_internal.queue_article_embedding() FROM PUBLIC;
+
+DO $$
+BEGIN
+  -- The legacy upgrade fixture lacks article content and metadata.
+  IF (SELECT count(*) FROM pg_attribute WHERE attrelid = 'public.articles'::regclass
+      AND attname IN ('status','title','author','category','tags','excerpt','content') AND NOT attisdropped) = 7 THEN
+    DROP TRIGGER IF EXISTS articles_queue_embedding ON public.articles;
+    CREATE TRIGGER articles_queue_embedding
+      AFTER INSERT OR UPDATE OF status, title, author, category, tags, excerpt, content ON public.articles
+      FOR EACH ROW EXECUTE FUNCTION paragon_internal.queue_article_embedding();
+    INSERT INTO paragon_internal.article_embeddings(article_id)
+      SELECT id FROM public.articles WHERE lower(status::text) = 'published'
+      ON CONFLICT (article_id) DO NOTHING;
+  END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.article_semantic_matches(query_embedding real[])
+RETURNS TABLE(article_id uuid, similarity double precision)
+LANGUAGE sql STABLE STRICT SET search_path = pg_catalog AS $$
+  SELECT e.article_id, score.similarity
+  FROM paragon_internal.article_embeddings e
+  JOIN public.articles a ON a.id = e.article_id
+  CROSS JOIN LATERAL (
+    SELECT sum(x * y) / nullif(sqrt(sum(x * x) * sum(y * y)), 0) AS similarity
+    FROM unnest(e.embedding::double precision[], query_embedding::double precision[]) AS pair(x, y)
+  ) score
+  WHERE lower(a.status::text) = 'published' AND e.embedding IS NOT NULL
+    AND cardinality(query_embedding) = 1024 AND score.similarity >= 0.55
+$$;
+REVOKE ALL ON FUNCTION public.article_semantic_matches(real[]) FROM PUBLIC;
+DO $$
+DECLARE browser_role text;
+BEGIN
+  FOREACH browser_role IN ARRAY ARRAY['anon', 'authenticated'] LOOP
+    IF EXISTS (SELECT FROM pg_roles WHERE rolname = browser_role) THEN
+      EXECUTE format('REVOKE ALL ON FUNCTION public.article_semantic_matches(real[]) FROM %I', browser_role);
+    END IF;
+  END LOOP;
+  IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'paragon_backend') THEN
+    GRANT USAGE ON SCHEMA paragon_internal TO paragon_backend;
+    GRANT SELECT, UPDATE (embedding, next_attempt_at) ON paragon_internal.article_embeddings TO paragon_backend;
+    GRANT EXECUTE ON FUNCTION public.article_semantic_matches(real[]) TO paragon_backend;
+  END IF;
+END $$;
+
 DO $$
 DECLARE trgm_schema name;
 BEGIN

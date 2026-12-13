@@ -455,6 +455,7 @@ private normalizeAdminArticleDetail(
       page: params.page,
       limit: params.limit,
       search: params.search,
+      semantic: params.semantic || undefined,
       category: params.category,
       featured: params.featured,
       sort: params.sort,
@@ -517,11 +518,12 @@ private fetchHomepageFeed(): Observable<HomepageFeed> {
     return this.homepageFeedCache$;
   }
 
-  searchArticles(query: string): Observable<Article[]> {
+  searchArticles(query: string, semantic = false): Observable<Article[]> {
     return this.getArticles({
       page: 1,
       limit: 8,
       search: query,
+      semantic,
     });
   }
 
@@ -970,6 +972,8 @@ refreshHomepageFeed(): void {
   getCategoryFeed(
     params: GetArticlesParams
   ): Observable<CategoryPageFeed> {
+    // Submitted searches can gain matches as the background index catches up.
+    if (params.semantic) return this.fetchCategoryFeed(params);
     const key = this.buildCategoryFeedCacheKey(params);
     const cached = this.categoryFeedCache.get(key);
 

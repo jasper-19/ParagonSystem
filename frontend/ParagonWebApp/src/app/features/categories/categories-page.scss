@@ -20,6 +20,7 @@
 .primary-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(11rem, 16rem) auto; align-items: end; gap: .875rem; padding-bottom: 1rem; border-bottom: 1px solid var(--stories-rule); }
 .control { display: grid; min-width: 0; gap: .5rem; font-size: .8125rem; font-weight: 600; }
 .control__field { position: relative; }
+.submit-search { position: absolute; inset: 0 auto 0 0; width: 2.75rem; border: 0; background: transparent; cursor: pointer; }
 .control__icon, .control__chevron { position: absolute; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; color: var(--stories-muted); pointer-events: none; }
 .control__icon { left: .875rem; }
 .control__chevron { right: .875rem; }

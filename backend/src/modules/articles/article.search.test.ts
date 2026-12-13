@@ -113,6 +113,62 @@ test("published article search ranks exact titles and searches visible article t
           const fallback = await findRelatedCards({ ...article, tags: [] }, 6);
           assert.deepEqual(fallback.map(card => card.slug), ["one-match", "newer-tie", "older-tie"]);
         });
+
+        await t.test("semantic index tracks publication and rejects stale work", async () => {
+          const queue = "paragon_internal.article_embeddings";
+          const vector = Array(1024).fill(0);
+          vector[0] = 1;
+          const { rows: [story] } = await pool.query("SELECT id FROM articles WHERE slug = 'author-tag'");
+          const job = async () => (await pool.query(
+            `SELECT revision, embedding FROM ${queue} WHERE article_id = $1`, [story.id]
+          )).rows[0];
+          const matches = async () => (await pool.query(
+            "SELECT article_id FROM public.article_semantic_matches($1::real[])", [vector]
+          )).rows.map(row => row.article_id);
+          const complete = async (revision: string) => (await pool.query(
+            `UPDATE ${queue} SET embedding = $1 WHERE article_id = $2 AND revision = $3`,
+            [vector, story.id, revision]
+          )).rowCount;
+          const original = await job();
+          assert.equal(original.embedding, null);
+          assert.equal(await complete(original.revision), 1);
+          await migrate();
+          assert.deepEqual(await matches(), [story.id]);
+          const filters = { status: "Published", search: "First Bulletin", page: 1, limit: 1 };
+          const hybrid = async (page: number, category?: string) =>
+            (await findAllCards({ ...filters, page, ...(category ? { category } : {}) }, vector)).map(card => card.slug);
+          assert.deepEqual(await hybrid(1), ["older-tie"]);
+          assert.deepEqual(await hybrid(2), ["author-tag"]);
+          assert.deepEqual(await hybrid(2, "News"), []);
+          assert.deepEqual(await hybrid(3), []);
+          await pool.query("UPDATE articles SET views = views + 1 WHERE id = $1", [story.id]);
+          assert.equal((await job()).revision, original.revision);
+          await pool.query("UPDATE articles SET title = 'Updated feature' WHERE id = $1", [story.id]);
+          assert.equal(await complete(original.revision), 0);
+          assert.deepEqual(await matches(), []);
+          assert.equal(await complete((await job()).revision), 1);
+          await pool.query("UPDATE articles SET status = 'Archived' WHERE id = $1", [story.id]);
+          assert.equal(await job(), undefined);
+          assert.deepEqual(await matches(), []);
+          await pool.query("UPDATE articles SET status = 'Published' WHERE id = $1", [story.id]);
+          assert.equal((await job()).embedding, null);
+          const { indexPendingArticles } = await import("./semantic-embeddings");
+          const originalFetch = globalThis.fetch;
+          const env = process.env;
+          try {
+            process.env = { ...env, ARTICLE_EXCERPT_WORKERS_FREE_ACCOUNT_ID: "a".repeat(32),
+              ARTICLE_EXCERPT_WORKERS_AI_TOKEN: "test-only" };
+            globalThis.fetch = async (_, options) => {
+              const { text } = JSON.parse(String(options?.body));
+              return Response.json({ success: true, result: { data: text.map(() => vector) } });
+            };
+            await indexPendingArticles();
+            assert.equal((await matches()).length, 4);
+          } finally {
+            globalThis.fetch = originalFetch;
+            process.env = env;
+          }
+        });
       } finally {
         await pool.end();
       }

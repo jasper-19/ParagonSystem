@@ -5,12 +5,22 @@
       <div class="filter-panel">
         <h2 id="story-filters-title" class="sr-only">Article search and filters</h2>
           <div class="primary-controls">
-            <label class="control"><span>Search articles</span><span class="control__field">
-              <svg class="control__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
-              <input #searchInput type="search" inputmode="search" autocomplete="off" placeholder="Title, excerpt, or author" [value]="searchQuery()" (input)="onSearchInput(searchInput.value)" />
-            </span></label>
+            <form class="control" (submit)="$event.preventDefault(); submitSearch()">
+              <label for="archive-search">Search articles</label>
+              <span class="control__field">
+                <button type="submit" class="submit-search" aria-label="Search">
+                  <svg class="control__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+                </button>
+                <input #searchInput id="archive-search" type="search" maxlength="255" inputmode="search" enterkeyhint="search" autocomplete="off" placeholder="Title, topic, or author" [value]="searchQuery()" (input)="onSearchInput(searchInput.value)" />
+              </span>
+            </form>
             <label class="control"><span>Sort by</span><span class="control__field">
-              <select #sortSelect [value]="sort()" (change)="setSort(sortSelect.value)"><option value="latest">Newest first</option><option value="oldest">Oldest first</option><option value="mostViewed">Most viewed</option></select>
+              <select #sortSelect [value]="useRelevance() ? 'relevance' : sort()" (change)="setSort(sortSelect.value)">
+                <option value="relevance" [hidden]="!submitted()" [disabled]="!submitted()">Relevance</option>
+                <option value="latest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="mostViewed">Most viewed</option>
+              </select>
               <svg class="control__chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
             </span></label>
             <button type="button" class="clear-button" [disabled]="!hasActiveFilters() && !searchQuery().trim()" (click)="clearFilters()">Clear filters <span *ngIf="activeFilterCount() > 0">({{ activeFilterCount() }})</span></button>

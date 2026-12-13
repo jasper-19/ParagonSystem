@@ -335,7 +335,7 @@ export async function findRelatedCards(
   return result.rows.map(mapCardRow);
 }
 
-export async function findAllCards(filters: FindAllFilters = {}) {
+export async function findAllCards(filters: FindAllFilters = {}, embedding?: number[]) {
   const where: string[] = [];
   const values: any[] = [];
 
@@ -351,15 +351,27 @@ export async function findAllCards(filters: FindAllFilters = {}) {
 
   const term = filters.search?.trim();
   let relevance = "";
+  let semanticJoin = "";
+  let keywordPriority = "";
   if (term && filters.status?.toLowerCase() === "published") {
     values.push(term);
     const query = `$${values.length}::text`;
     const keywords = `plainto_tsquery('simple', ${query})`;
     values.push(`%${term.replace(/[\\%_]/g, "\\$&")}%`);
     const partial = `$${values.length}`;
-    where.push(`search_vector IS NOT NULL AND (search_vector @@ ${keywords}
-      OR title ILIKE ${partial} OR excerpt ILIKE ${partial} OR author ILIKE ${partial})`);
-    relevance = `(lower(title) = lower(${query})) DESC, ts_rank(search_vector, ${keywords}) DESC, `;
+    const match = `search_vector IS NOT NULL AND (search_vector @@ ${keywords}
+      OR title ILIKE ${partial} OR excerpt ILIKE ${partial} OR author ILIKE ${partial})`;
+    if (embedding) {
+      values.push(embedding);
+      semanticJoin = `LEFT JOIN public.article_semantic_matches($${values.length}::real[]) AS semantic
+                      ON semantic.article_id = articles.id`;
+      where.push(`((${match}) OR semantic.article_id IS NOT NULL)`);
+      keywordPriority = `CASE WHEN ${match} THEN 0 ELSE 1 END, `;
+      relevance = `CASE WHEN ${match} THEN ts_rank(search_vector, ${keywords}) ELSE semantic.similarity END DESC, `;
+    } else {
+      where.push(match);
+      relevance = `(lower(title) = lower(${query})) DESC, ts_rank(search_vector, ${keywords}) DESC, `;
+    }
   } else if (filters.search) {
     values.push(`%${filters.search}%`);
     const p = `$${values.length}`;
@@ -392,6 +404,7 @@ export async function findAllCards(filters: FindAllFilters = {}) {
   }
 
   if (!filters.sort && relevance) orderBy = relevance + orderBy;
+  orderBy = keywordPriority + orderBy;
   values.push(limit, offset);
   const limitParam = `$${values.length - 1}`;
   const offsetParam = `$${values.length}`;
@@ -400,6 +413,7 @@ export async function findAllCards(filters: FindAllFilters = {}) {
   const result = await db.query(
     `SELECT ${articleCardColumns}
   FROM articles
+     ${semanticJoin}
      ${whereSql}
      ORDER BY ${orderBy}, id ASC
      LIMIT ${limitParam}

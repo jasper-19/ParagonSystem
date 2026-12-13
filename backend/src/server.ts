@@ -12,6 +12,7 @@ import pool from "./config/db";
 import { isRenderStaging, validateEnvironment } from "./config/env";
 import { specialIssueUploadConfig } from "./config/special-issue-upload";
 import { drainAuditLogs } from "./modules/activity-logs/activity-log.audit";
+import { startEmbeddingWorker } from "./modules/articles/semantic-embeddings";
 import { closeNotificationStreams } from "./modules/notifications/notification.service";
 import { SupabasePrivatePdfStorage } from './storage/private-pdf-storage';
 import { assertPrivatePdfAccessPolicy, pdfBucketName } from './storage/private-pdf-policy';
@@ -24,6 +25,7 @@ import { assertGoogleEmailSchema } from './security/google-email-schema';
 const PORT = Number(process.env.PORT) || 3000;
 const SHUTDOWN_DEADLINE_MS = 25_000;
 let shuttingDown = false;
+let stopEmbeddingWorker: (() => Promise<void>) | undefined;
 
 // Create a shared HTTP server for Express and Socket.IO
 const server = http.createServer(app);
@@ -75,6 +77,7 @@ async function startServer() {
     await assertGoogleEmailSchema(pool);
 
     if (shuttingDown) return;
+    stopEmbeddingWorker = startEmbeddingWorker();
     server.listen(PORT, () => {
       console.log(
         `🚀 Server running on http://localhost:${PORT}`
@@ -113,7 +116,7 @@ async function shutdown(signal: string): Promise<void> {
         }
       });
     } finally {
-      await drainAuditLogs().finally(() => pool.end());
+      await Promise.all([drainAuditLogs(), stopEmbeddingWorker?.()]).finally(() => pool.end());
     }
     clearTimeout(deadline);
   } catch (error) {

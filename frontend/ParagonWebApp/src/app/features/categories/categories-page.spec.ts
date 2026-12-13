@@ -102,6 +102,33 @@ describe('Top Articles filters', () => {
     );
   });
 
+  it('only opts into semantic results after submission and restores normal ranking on clear', () => {
+    vi.useFakeTimers();
+    const page = createPage({ category: 'News', topic: 'science' });
+    page.onSearchInput('campus labs');
+    vi.advanceTimersByTime(350);
+    TestBed.tick();
+    expect(loadCategoryFeed.mock.lastCall?.[0].semantic).toBeUndefined();
+    page.submitSearch();
+    TestBed.tick();
+    expect(loadCategoryFeed).toHaveBeenLastCalledWith(expect.objectContaining({
+      search: 'campus labs', semantic: true, sort: undefined, category: 'News', tags: ['science'],
+    }));
+    page.setSort('latest');
+    TestBed.tick();
+    expect(loadCategoryFeed).toHaveBeenLastCalledWith(expect.objectContaining({ semantic: true, sort: 'latest' }));
+    page.setSort('relevance');
+    TestBed.tick();
+    expect(loadCategoryFeed).toHaveBeenLastCalledWith(expect.objectContaining({ semantic: true, sort: undefined }));
+    page.onSearchInput('some other topic');
+    vi.advanceTimersByTime(350);
+    TestBed.tick();
+    expect(loadCategoryFeed.mock.lastCall?.[0].semantic).toBeUndefined();
+    page.clearFilters();
+    TestBed.tick();
+    expect(loadCategoryFeed).toHaveBeenLastCalledWith(expect.objectContaining({ search: '', sort: 'latest' }));
+  });
+
   it('adds and removes individual topics and clears all topics while keeping the other filters', () => {
     const page = createPage({ ...defaultParams, q: 'campus', topic: 'music' });
 

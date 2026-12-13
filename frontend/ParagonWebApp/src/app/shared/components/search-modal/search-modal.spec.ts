@@ -29,6 +29,16 @@ describe('Search modal recovery and request ordering', () => {
 
   afterEach(() => { TestBed.resetTestingModule(); vi.useRealTimers(); vi.restoreAllMocks(); });
 
+  it('submits immediately and skips the pending keyword request', () => {
+    modal.onSearchChange(' campus life ');
+    modal.submitSearch();
+    vi.advanceTimersByTime(300);
+    expect(searchArticles).toHaveBeenCalledExactlyOnceWith('campus life', true);
+    modal.onSearchChange('campus sports');
+    vi.advanceTimersByTime(300);
+    expect(searchArticles).toHaveBeenLastCalledWith('campus sports');
+  });
+
   it('runs a repeated query after clearing it before the debounce expires', () => {
     modal.onSearchChange('campus');
     vi.advanceTimersByTime(300);

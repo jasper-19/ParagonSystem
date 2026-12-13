@@ -13,6 +13,67 @@ process.env.JWT_SECRET = 'public-article-regression-only-secret-at-least-32';
 afterEach(() => mock.restoreAll());
 after(async () => { await db.end(); });
 
+test('submitted public searches supplement weak keywords only, with quota and outage fallback', async (t) => {
+  const request = globalThis.fetch;
+  const original = { ...process.env };
+  process.env.ARTICLE_EXCERPT_WORKERS_FREE_ACCOUNT_ID = 'a'.repeat(32);
+  process.env.ARTICLE_EXCERPT_WORKERS_AI_TOKEN = 'fixture';
+  t.after(() => {
+    for (const key of ['ARTICLE_EXCERPT_WORKERS_FREE_ACCOUNT_ID', 'ARTICLE_EXCERPT_WORKERS_AI_TOKEN']) {
+      if (original[key] === undefined) delete process.env[key];
+      else process.env[key] = original[key];
+    }
+  });
+  let archivedWhileWaiting = false;
+  const provider = mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    const [term] = JSON.parse(String(init.body)).text;
+    if (term === 'outage') {
+      archivedWhileWaiting = true;
+      return new Response(null, { status: 503 });
+    }
+    return Response.json({ success: true, result: { data: [Array(1024).fill(0.01)] } });
+  });
+  const row = (slug: string) => ({ slug, title: slug, status: 'Published' });
+  mock.method(db, 'query', async (sql: string, values: unknown[] = []) => {
+    if (sql.includes('SELECT DISTINCT')) return { rows: [] };
+    if (sql.includes('article_semantic_matches')) {
+      if (values.includes('index-error')) throw new Error('Unavailable index');
+      return { rows: [row('keyword'), row('semantic')] };
+    }
+    if (values.includes('outage') && !archivedWhileWaiting) return { rows: [row('keyword'), row('archived')] };
+    if (values.includes('strong')) return { rows: [row('one'), row('two'), row('three')] };
+    if (values.includes('exact')) return { rows: [row('EXACT')] };
+    return { rows: [row('keyword')] };
+  });
+  const app = express();
+  app.use('/articles', routes);
+  app.use(errorHandler);
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise<void>(resolve => server.once('listening', resolve));
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/articles`;
+  async function search(path: string) {
+    const response = await request(base + path);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    type Cards = Array<{ slug: string }>;
+    const body = await response.json() as Cards | { articles: Cards };
+    return (Array.isArray(body) ? body : body.articles).map(article => article.slug);
+  }
+  assert.deepEqual(await search('?search=typing'), ['keyword']);
+  assert.deepEqual(await search('?semantic=true&search=exact'), ['EXACT']);
+  assert.deepEqual(await search('?semantic=true&search=strong&limit=1'), ['one']);
+  assert.equal(provider.mock.callCount(), 0);
+  assert.deepEqual(await search('?semantic=true&search=weak'), ['keyword', 'semantic']);
+  assert.deepEqual(await search('/category-feed?semantic=true&search=weak'), ['keyword', 'semantic']);
+  assert.deepEqual(await search('?semantic=true&search=outage'), ['keyword']);
+  assert.deepEqual(await search('?semantic=true&search=index-error'), ['keyword']);
+  for (let i = 0; i < 6; i++) await search('?semantic=true&search=weak');
+  const calls = provider.mock.callCount();
+  assert.deepEqual(await search('/category-feed?semantic=true&search=limited'), ['keyword']);
+  assert.equal(provider.mock.callCount(), calls);
+});
+
 test('article feed keeps ranked cards in order and excludes them and the current story from Other Stories', async () => {
   const row = (slug: string) => ({ id: slug, slug, title: slug, tags: ['Campus'], category: 'News', status: 'Published' });
   const ranked = ['old-feature', 'new-match', 'first', 'second', 'third', 'fourth'];

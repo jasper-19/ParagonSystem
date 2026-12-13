@@ -53,8 +53,22 @@ const createLimiter = rateLimit({
  * These are accessible without authentication.
  */
 
+// Share a per-IP allowance across both search interfaces. Excess requests
+// still receive normal keyword results.
+const semanticLimiter = rateLimit({
+  windowMs: 60_000,
+  limit: 12,
+  skip: req => req.query.semantic !== "true" || !req.query.search,
+  legacyHeaders: false,
+  standardHeaders: false,
+  handler: (_req, res, next) => {
+    res.locals.keywordOnly = true;
+    next();
+  },
+});
+
 // GET /api/articles
-router.get("/", publicCache(300), controller.getArticles);
+router.get("/", publicCache(300), semanticLimiter, controller.getArticles);
 
 // GET /api/articles/admin
 router.get("/admin", authenticate, requireAdmin, controller.getAdminArticles);
@@ -73,7 +87,7 @@ router.get(
 router.get("/homepage-feed", publicCache(300), controller.getHomepageFeed);
 
 // GET /api/articles/category-feed
-router.get("/category-feed", publicCache(300), controller.getCategoryPageFeed);
+router.get("/category-feed", publicCache(300), semanticLimiter, controller.getCategoryPageFeed);
 
 // GET /api/articles/search-feed
 router.get("/search-feed", publicCache(300), controller.getSearchFeed);

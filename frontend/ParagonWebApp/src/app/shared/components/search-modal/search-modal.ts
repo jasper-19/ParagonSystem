@@ -59,7 +59,8 @@ export class SearchModal implements OnInit, AfterViewInit, OnDestroy {
   private searchMode: SearchMode = 'idle';
   private runTextSearch(
     query: string,
-    showLoading = true
+    showLoading = true,
+    semantic = false
   ): void {
     const term = query.trim();
 
@@ -81,7 +82,7 @@ export class SearchModal implements OnInit, AfterViewInit, OnDestroy {
     }
 
     this.articleService
-      .searchArticles(term)
+      .searchArticles(term, semantic)
       .pipe(
         catchError(err => {
           if (version === this.interactionVersion) this.searchError = true;
@@ -208,9 +209,15 @@ export class SearchModal implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
+  submitSearch(): void {
+    if (this.query.trim().length < 2) return;
+    this.selectedCategory = null;
+    this.runTextSearch(this.query, true, true);
+  }
+
   retrySearch(): void {
     if (this.selectedCategory) this.runCategorySearch(this.selectedCategory);
-    else this.runTextSearch(this.query);
+    else this.submitSearch();
   }
 
   ngAfterViewInit(): void {
