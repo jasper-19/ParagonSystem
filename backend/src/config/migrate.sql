@@ -1056,3 +1056,45 @@ BEGIN
       WHERE content LIKE ''%%/api/media/%%'' OR content LIKE ''%%/storage/v1/object/public/%%''', trgm_schema);
   END IF;
 END $$;
+
+-- Ask PARAGON usage (7.4.7)
+-- UTC dates match the provider reset. No questions, responses or raw IPs.
+CREATE SCHEMA IF NOT EXISTS paragon_internal;
+CREATE TABLE IF NOT EXISTS paragon_internal.ask_visits (
+  day date NOT NULL,
+  visitor_hash text NOT NULL CHECK (visitor_hash ~ '^[0-9a-f]{64}$'),
+  minute_slot integer NOT NULL CHECK (minute_slot BETWEEN 0 AND 1439),
+  minute_count integer NOT NULL CHECK (minute_count BETWEEN 1 AND 3),
+  hour_slot integer NOT NULL CHECK (hour_slot = minute_slot / 60),
+  hour_count integer NOT NULL CHECK (hour_count BETWEEN 1 AND 15),
+  day_count integer NOT NULL CHECK (day_count BETWEEN 1 AND 30),
+  PRIMARY KEY (day, visitor_hash)
+);
+
+CREATE TABLE IF NOT EXISTS paragon_internal.ask_usage (
+  day date NOT NULL,
+  metric text NOT NULL CHECK (metric IN (
+    'neurons', 'request', 'answered', 'insufficient', 'fallback', 'unavailable',
+    'rate_limited', 'cached', 'budget_exhausted', 'provider_error', 'helpful', 'unhelpful'
+  )),
+  total bigint NOT NULL CHECK (total > 0 AND (metric <> 'neurons' OR total <= 4000)),
+  PRIMARY KEY (day, metric)
+);
+
+REVOKE ALL ON paragon_internal.ask_visits, paragon_internal.ask_usage FROM PUBLIC;
+DO $$
+DECLARE browser_role text;
+BEGIN
+  FOREACH browser_role IN ARRAY ARRAY['anon', 'authenticated'] LOOP
+    IF EXISTS (SELECT FROM pg_roles WHERE rolname = browser_role) THEN
+      EXECUTE format('REVOKE ALL ON paragon_internal.ask_visits, paragon_internal.ask_usage FROM %I', browser_role);
+    END IF;
+  END LOOP;
+  IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'paragon_backend') THEN
+    GRANT USAGE ON SCHEMA paragon_internal TO paragon_backend;
+    GRANT SELECT, INSERT, DELETE ON paragon_internal.ask_visits, paragon_internal.ask_usage TO paragon_backend;
+    GRANT UPDATE (minute_slot, minute_count, hour_slot, hour_count, day_count)
+      ON paragon_internal.ask_visits TO paragon_backend;
+    GRANT UPDATE (total) ON paragon_internal.ask_usage TO paragon_backend;
+  END IF;
+END $$;

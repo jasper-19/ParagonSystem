@@ -1,0 +1,50 @@
+:host { --size:80px; --gap:24px; }
+.dock {
+  position:fixed;
+  z-index:40;
+  bottom:calc(var(--gap) + env(safe-area-inset-bottom));
+  right:calc(var(--gap) + env(safe-area-inset-right));
+  font:600 14px/1.4 system-ui,sans-serif;
+  color:#000035;
+}
+button { cursor:pointer; color:inherit; padding:0; border:0; background:transparent; }
+button:focus-visible { outline:3px solid #f4b400; outline-offset:3px; box-shadow:0 0 0 6px #000035; }
+.launcher { width:var(--size); height:var(--size); overflow:hidden; vertical-align:bottom; border-radius:6px; }
+.sprite {
+  display:block; height:100%; width:100%;
+  background:url('/mascot/idle.png') left top / auto 100% no-repeat;
+  image-rendering:pixelated;
+  filter:drop-shadow(0 2px 1px #00003530);
+  animation:breathe 5.78s infinite;
+}
+@keyframes breathe {
+  0% { background-position-x:0; animation-timing-function:steps(15,end); }
+  28.85%,100% { background-position-x:100%; }
+}
+@keyframes wave { to { background-position-x:100%; } }
+@keyframes sleep { to { background-position-x:100%; } }
+@keyframes wake { to { background-position-x:100%; } }
+[data-state="greeting"] .sprite { background-image:url('/mascot/greeting.png'); animation:wave 1.222s steps(11,end) forwards; }
+[data-state="sleeping"] .sprite { background-image:url('/mascot/sleeping.png'); animation:sleep 1.778s steps(16,jump-none) infinite; }
+[data-state="wake-up"] .sprite { background-image:url('/mascot/wake-up.png'); animation:wake 2.111s steps(19,end) forwards; }
+.hide { position:absolute; right:-12px; top:-13px; width:32px; height:32px; font-size:18px; }
+.hide::before { content:''; position:absolute; inset:5px; border-radius:50%; background:white; box-shadow:0 1px 5px #00003535; z-index:-1; }
+.hide:hover::before { background:#f4b400; }
+.bubble,.restore { border-radius:14px; padding:10px 14px; background:#000035; color:white; box-shadow:0 3px 14px #00003530; }
+.restore { min-height:44px; border-bottom:3px solid #f4b400; }
+.bubble { position:absolute; right:0; bottom:calc(100% + 17px); width:max-content; max-width:calc(100vw - 56px); pointer-events:none; }
+.bubble:empty { display:none; }
+.bubble::after { content:''; position:absolute; right:calc(var(--size)/2 - 6px); bottom:-6px; border:7px solid transparent; border-bottom:0; border-top-color:#000035; }
+@media(max-width:767px) { :host { --size:64px; --gap:16px; } }
+.motion { display:none; }
+@media (prefers-reduced-motion: reduce) {
+  .dock:not(.motion-enabled) .launcher .sprite { animation:none; background-image:url('/mascot/idle.png'); }
+  .motion {
+    display:grid; place-items:center; position:absolute; right:-12px; bottom:-6px;
+    width:32px; height:32px; font-size:12px;
+  }
+  .motion span {
+    display:grid; place-items:center; width:24px; height:24px;
+    border-radius:50%; background:#f4b400; color:#000035; box-shadow:0 1px 5px #00003535;
+  }
+}

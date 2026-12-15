@@ -3,6 +3,7 @@ import helmet from "helmet";
 import cors from "cors";
 import rateLimit from "express-rate-limit";
 import routes from "./routes";
+import { askRouter } from "./modules/ask/ask.routes";
 import pool from "./config/db";
 import { localUploadsMiddleware } from "./storage/local-uploads.middleware";
 import { requestReceiveDeadline } from "./middlewares/request-receive-deadline";
@@ -114,6 +115,8 @@ const apiLimiter = rateLimit({
 });
 app.use("/api", apiLimiter);
 app.use("/api", csrfProtection);
+// Apply the chat-specific body limit before the larger legacy parsers.
+app.use("/api/ask", enforceMaintenanceMode, askRouter);
 
 // Retain enough room for legacy requests that carry base64-encoded files.
 const configuredBodyLimitMb = Number(

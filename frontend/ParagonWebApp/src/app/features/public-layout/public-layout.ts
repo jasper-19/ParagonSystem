@@ -1,4 +1,5 @@
-import { Component, DestroyRef, inject } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { MascotLauncher } from './mascot-launcher';
 import { NavigationCancel, NavigationEnd, NavigationError, NavigationSkipped, NavigationStart, Router, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
@@ -10,10 +11,11 @@ import { LoaderService } from '../../shared/services/loader.service';
 @Component({
   selector: 'app-public-layout',
   standalone: true,
-  imports: [RouterOutlet, Header, Footer, LoaderComponent],
+  imports: [RouterOutlet, Header, Footer, LoaderComponent, MascotLauncher],
   templateUrl: './public-layout.html',
 })
 export class PublicLayout {
+  readonly showMascot = signal(false);
   private readonly router = inject(Router);
   private readonly loader = inject(LoaderService);
   private readonly destroyRef = inject(DestroyRef);
@@ -25,6 +27,10 @@ export class PublicLayout {
     if (navigation) this.beginNavigation(navigation.id);
 
     this.router.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(event => {
+      if (event instanceof NavigationEnd) {
+        const path = event.urlAfterRedirects.split(/[?#]/)[0].replace(/;[^/]*/g, '');
+        this.showMascot.set(!/^\/(?:join(?:\/|$)|special-issues\/[^/])/.test(path));
+      }
       if (event instanceof NavigationStart) this.beginNavigation(event.id);
       if (event instanceof NavigationEnd || event instanceof NavigationCancel ||
           event instanceof NavigationError || event instanceof NavigationSkipped) {

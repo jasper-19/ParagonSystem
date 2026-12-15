@@ -1,0 +1,100 @@
+<dialog #panel aria-labelledby="ask-title" (keydown)="activity()" (pointerdown)="activity()"
+  (keydown.escape)="$event.preventDefault(); closed.emit()" (cancel)="$event.preventDefault(); closed.emit()">
+  <header>
+    <div><h2 id="ask-title">Ask <b>PARAGON</b></h2><small>AI publication assistant</small></div>
+    <button aria-label="New conversation" title="New conversation" (click)="confirm.showModal()"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20l4-1 12-12-3-3L5 16z M14 7l3 3"/></svg></button>
+    <button aria-label="Minimize" title="Minimize" (click)="closed.emit()"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+    <button aria-label="Close" title="Close" (click)="closed.emit()"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </header>
+  <div class="feed" #feed (scroll)="trackScroll(); activity()" role="log" aria-label="Conversation">
+    @for (item of messages(); track $index; let last = $last) {
+      @let turn = item.turn;
+      <p class="question">{{ turn.question }}</p>
+      <section>
+        <app-chat-mascot [pose]="last ? (session.busy() ? session.pose() : pose()) : 'idle'"
+          [motionEnabled]="last && motionEnabled()" />
+        <div class="response">
+          @if (turn.status === 'pending') {
+            <p role="status">Checking PARAGON coverage…</p>
+          } @else {
+            <p class="answer">@for (part of item.parts; track $index) {
+              @if (part.source) {
+                <a [routerLink]="['/article', part.source.slug]" (click)="closed.emit()"
+                  [attr.aria-label]="'Read ' + part.source.title">{{ part.text }}</a>
+              } @else { {{ part.text }} }
+            }</p>
+            @if (turn.sources.length) {
+              <h4>{{ turn.status === 'done' ? 'Sources' : 'Related articles' }}</h4>
+              @for (source of turn.sources; track source.slug) {
+                <a class="source" [routerLink]="['/article', source.slug]" (click)="closed.emit()">
+                  @if (source.image) {
+                    <img [src]="source.image" alt="" width="72" height="54" loading="lazy" referrerpolicy="no-referrer" (error)="thumb.hidden = true" #thumb />
+                  }
+                  <span><small>{{ source.category }} · {{ source.publishedAt | date:'MMM d, y' }}</small>
+                  [{{ $index + 1 }}] {{ source.title }}</span>
+                </a>
+              }
+            }
+            <div class="actions">
+              @if (turn.status === 'done') {
+                <button (click)="copy(turn)" aria-live="polite">{{ feedback()?.turn === turn ? feedback()?.message : 'Copy' }}</button>
+                <button [attr.aria-pressed]="turn.rating === 'up'" (click)="session.rate(turn, 'up')">Helpful</button>
+                <button [attr.aria-pressed]="turn.rating === 'down'" (click)="session.rate(turn, 'down')">Unhelpful</button>
+              }
+              @if (last) {
+                <button (click)="session.retry(); scrollDown()">Retry</button>
+              }
+            </div>
+            @if (last) {
+              @for (question of turn.followUps; track question) {
+                <button class="chip" (click)="send(question)">{{ question }}</button>
+              }
+            }
+          }
+        </div>
+      </section>
+    } @empty {
+      <div class="welcome">
+        <app-chat-mascot [pose]="pose()" [motionEnabled]="motionEnabled()" />
+        <h3>What would you like to know?</h3>
+        <p>Explore stories from the PARAGON newsroom.</p>
+        @for (question of session.suggestions; track question; let index = $index) {
+          <button class="chip" (click)="send(question)">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path [attr.d]="promptIcons[index]"/></svg>
+            {{ question }}
+          </button>
+        }
+        <details>
+          <summary>How your questions are used</summary>
+          PARAGON uses up to three recent exchanges for follow-ups. Cloudflare AI may process
+          your question and earlier topic keywords. Avoid sharing personal information.
+          Refresh or start a new conversation to clear this chat.
+        </details>
+      </div>
+    }
+  </div>
+  <footer>
+    <div class="input">
+      <textarea #composer rows="1" maxlength="250" placeholder="Ask about PARAGON…" aria-label="Ask a question" aria-describedby="ask-note"
+        [value]="session.draft()" (input)="edit(composer.value)" (keydown)="key($event)"></textarea>
+      @if (session.busy()) {
+        <button (click)="session.stop()" aria-label="Stop" title="Stop"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></svg></button>
+      } @else {
+        <button [disabled]="!session.draft().trim()" (click)="send()" aria-label="Send" title="Send"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button>
+      }
+    </div>
+    <small>
+      @if (away() && latest()) {
+        <button class="latest" aria-label="Latest message" title="Latest message" (click)="scrollDown()"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></svg></button>
+      }
+      <span id="ask-note">AI can make mistakes. Check sources.</span>
+      <span>{{ session.draft().length }}/250</span>
+    </small>
+  </footer>
+</dialog>
+<dialog #confirm class="confirm" aria-labelledby="reset-title">
+  <h3 id="reset-title">Start a new conversation?</h3>
+  <p>This will clear your messages and draft.</p>
+  <button (click)="confirm.close()">Cancel</button>
+  <button (click)="confirm.close(); reset()">Start new</button>
+</dialog>

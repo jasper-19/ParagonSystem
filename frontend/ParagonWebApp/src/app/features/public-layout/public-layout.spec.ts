@@ -17,13 +17,20 @@ describe('Public navigation loader ownership', () => {
       { provide: Router, useValue: { events, currentNavigation: () => ({ id: 1 }) } },
       { provide: LoaderService, useValue: { show, hide } },
     ] });
-    TestBed.runInInjectionContext(() => new PublicLayout());
+    const layout = TestBed.runInInjectionContext(() => new PublicLayout());
     expect(show).toHaveBeenCalledTimes(1);
     events.next(new NavigationStart(2, '/top-articles'));
     events.next(new NavigationCancel(1, '/', 'Superseded', NavigationCancellationCode.SupersededByNewNavigation));
     expect(hide).toHaveBeenLastCalledWith(1);
     events.next(new NavigationEnd(2, '/top-articles', '/top-articles'));
+    expect(layout.showMascot()).toBe(true);
     expect(hide).toHaveBeenLastCalledWith(2);
+    for (const path of ['/join?source=nav', '/special-issues/edition#page=2']) {
+      events.next(new NavigationEnd(2, path, path));
+      expect(layout.showMascot()).toBe(false);
+    }
+    events.next(new NavigationEnd(2, '/special-issues', '/special-issues'));
+    expect(layout.showMascot()).toBe(true);
     events.next(new NavigationStart(3, '/admin'));
     TestBed.resetTestingModule();
     expect(hide).toHaveBeenLastCalledWith(3);
