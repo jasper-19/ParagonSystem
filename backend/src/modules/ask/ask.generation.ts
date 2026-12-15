@@ -32,14 +32,15 @@ const instructions = [
   "If the question is unrelated or evidence is insufficient, output exactly INSUFFICIENT.",
   "Prefer evidence in the question's language: English, Filipino or Taglish.",
   "Select the single sentence that best answers the question, or up to three if needed.",
-  "Return ONLY its numeric sentence id, or comma-separated sentence ids. Example: 2,4",
-  "Never write prose, quotes, brackets or citations. The server copies and cites each sentence.",
+  'Return a JSON object with key "ids" containing only selected sentence numbers, e.g. {"ids":[1]}.',
+  "Never write prose or citations. The server copies and cites each sentence.",
 ].join(" ");
 
+const selection = z.strictObject({ ids: z.array(z.number().int().positive()).min(1).max(3) });
 const completion = z.object({
   success: z.literal(true),
   result: z.object({
-    response: z.string().trim().min(1).max(2000),
+    response: z.union([z.string().trim().min(1).max(2000), selection.transform(value => JSON.stringify(value))]),
     finish_reason: z.string().optional(),
   }),
 });
@@ -129,7 +130,8 @@ export async function generateDraft(question: string, options: Options = {}): Pr
 
   if (options.reserve && !await options.reserve(generationCost(config, content))) return fallback;
   options.signal?.throwIfAborted();
-  const failed = () => {
+  const failed = (reason = "invalid_format") => {
+    if (process.env.RENDER === "true" && !options.signal?.aborted) console.warn("[ask] generation", reason);
     if (!options.signal?.aborted) options.onProviderError?.();
     return fallback;
   };
@@ -150,13 +152,20 @@ export async function generateDraft(question: string, options: Options = {}): Pr
       });
     if (!response.ok) {
       await response.body?.cancel();
-      return failed();
+      return failed("http_" + response.status);
     }
     let answer = (await readCompletion(response))?.replace(/\r\n/g, "\n");
+    if (!answer) return failed("invalid_completion");
+    if (answer.startsWith("{") || answer.startsWith("```")) {
+      const json = answer.replace(/^```(?:json)?\s*|\s*```$/gi, "");
+      const parsed = selection.safeParse(JSON.parse(json));
+      if (!parsed.success) return failed("invalid_selection");
+      answer = parsed.data.ids.join(",");
+    }
     if (answer === "INSUFFICIENT") return { code: "insufficient", sources };
     if (answer && /^[1-9]\d?(?:\s*,\s*[1-9]\d?){0,2}$/.test(answer)) {
       const ids = answer.split(",").map(Number);
-      if (new Set(ids).size !== ids.length || ids.some(id => id > choices.length)) return failed();
+      if (new Set(ids).size !== ids.length || ids.some(id => id > choices.length)) return failed("unknown_id");
       answer = ids.map(id => {
         const choice = choices[id - 1]!;
         return choice.text.replace(/\.$/, "") + " [" + choice.source + "].";
@@ -172,6 +181,6 @@ export async function generateDraft(question: string, options: Options = {}): Pr
     return { code: "draft", answer, evidence };
   } catch {
     // No automatic retries, raw provider responses or question text in logs.
-    return failed();
+    return failed("request_or_decode");
   }
 }
