@@ -21,7 +21,7 @@ function article(slug: string, sentence: string): Story {
 type Prompt = {
   question: string;
   searchTopic?: string;
-  sources: { id: number; paragraphs: string[] }[];
+  sources: { sentences: { id: number; text: string }[] }[];
 };
 
 // Keep the HTTP, quota, retrieval, generation and verification paths intact.
@@ -88,13 +88,13 @@ for (const [language, question, sentence, prefix] of [
 ] as const) {
   test(language + ' question reaches generation and yields a citation backed by the public article', async t => {
     const reply = prefix + sentence.slice(0, -1) + ' [1].';
-    const { ask, state } = await fixture(t, [article('report', sentence)], reply);
+    const { ask, state } = await fixture(t, [article('report', sentence)], prefix ? reply : '1');
     const result = await ask(question);
     assert.equal(result.code, 'answered');
     assert.equal(result.answer, reply);
     assert.deepEqual(result.sources.map(s => s.slug), ['report']);
     assert.equal(state.prompts[0]?.question, question);
-    assert.deepEqual(state.prompts[0]?.sources[0]?.paragraphs, [sentence]);
+    assert.deepEqual(state.prompts[0]?.sources[0]?.sentences, [{ id: 1, text: sentence }]);
   });
 }
 

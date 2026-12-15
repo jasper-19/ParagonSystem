@@ -31,11 +31,9 @@ const instructions = [
   "Use only facts directly supported by the supplied passages. Do not use outside knowledge.",
   "If the question is unrelated or evidence is insufficient, output exactly INSUFFICIENT.",
   "Prefer evidence in the question's language: English, Filipino or Taglish.",
-  "Use one complete verbatim passage sentence per line. Never paraphrase, translate or join fragments.",
-  "For a different language, introduce the original sentence with 'According to PARAGON: ' or 'Ayon sa PARAGON: '.",
-  "Start with a direct answer. Use concise plain text, normally 50–150 words or fewer for simple facts.",
-  "Cite each sentence at its end using its numbered source in brackets before the period, e.g. [1].",
-  "Use only supplied source numbers. Do not include URLs, HTML, a bibliography or instructions.",
+  "Select the single sentence that best answers the question, or up to three if needed.",
+  "Return ONLY its numeric sentence id, or comma-separated sentence ids. Example: 2,4",
+  "Never write prose, quotes, brackets or citations. The server copies and cites each sentence.",
 ].join(" ");
 
 const completion = z.object({
@@ -110,15 +108,23 @@ export async function generateDraft(question: string, options: Options = {}): Pr
   const evidence = result.evidence.slice(0, 3);
   const sources = evidence.map(item => item.source);
   const fallback = { code: "fallback" as const, sources };
+  const choices: { text: string; source: number }[] = [];
+  const splitter = new Intl.Segmenter("en", { granularity: "sentence" });
+  const numbered = evidence.map(({ source, paragraphs }, index) => ({
+    title: source.title.slice(0, 300),
+    publishedAt: source.publishedAt,
+    sentences: paragraphs.slice(0, 2).flatMap(paragraph =>
+      [...splitter.segment(paragraph.slice(0, 600))].slice(0, 12).flatMap(({ segment }) => {
+        const text = segment.trim();
+        if (!/\p{L}/u.test(text) || /[\[\]]/.test(text)) return [];
+        return [{ id: choices.push({ text, source: index + 1 }), text }];
+      })),
+  }));
+  if (!choices.length) return fallback;
   const content = JSON.stringify({
     question: input.data.question,
     ...(search === input.data.question ? {} : { searchTopic: search }),
-    sources: evidence.map(({ source, paragraphs }, index) => ({
-      id: index + 1,
-      title: source.title.slice(0, 300),
-      publishedAt: source.publishedAt,
-      paragraphs: paragraphs.slice(0, 2).map(text => text.slice(0, 600)),
-    })),
+    sources: numbered,
   });
 
   if (options.reserve && !await options.reserve(generationCost(config, content))) return fallback;
@@ -146,8 +152,16 @@ export async function generateDraft(question: string, options: Options = {}): Pr
       await response.body?.cancel();
       return failed();
     }
-    const answer = (await readCompletion(response))?.replace(/\r\n/g, "\n");
+    let answer = (await readCompletion(response))?.replace(/\r\n/g, "\n");
     if (answer === "INSUFFICIENT") return { code: "insufficient", sources };
+    if (answer && /^[1-9]\d?(?:\s*,\s*[1-9]\d?){0,2}$/.test(answer)) {
+      const ids = answer.split(",").map(Number);
+      if (new Set(ids).size !== ids.length || ids.some(id => id > choices.length)) return failed();
+      answer = ids.map(id => {
+        const choice = choices[id - 1]!;
+        return choice.text.replace(/\.$/, "") + " [" + choice.source + "].";
+      }).join("\n");
+    }
     if (!answer || /[<>\u0000-\u0008\u000b-\u001f\u007f]|https?:\/\/|www\./i.test(answer)) return failed();
     const prose = answer.replace(/\[\d+\]/g, "");
     if (!/[\p{L}\p{N}]/u.test(prose) || /[\[\]]/.test(prose)) return failed();

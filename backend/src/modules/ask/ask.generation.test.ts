@@ -19,6 +19,20 @@ const retrieve = async () => ({ code: 'ready' as const, evidence });
 const question = 'Ilang students ang enrolled?';
 const reply = (response: unknown) => Response.json({ success: true, result: { response } });
 
+test('a numeric selection copies the evidence sentence and cites its article', async () => {
+  const result = await generateDraft(question, { env, retrieve, request: async () => reply('1') });
+  assert.equal(result.code, 'draft');
+  assert.equal(result.answer, 'Enrollment reached 730 students [1].');
+  assert.deepEqual(result.evidence, evidence);
+});
+
+test('out-of-range or duplicate sentence selections return only fallback sources', async () => {
+  for (const selection of ['999', '1,1']) {
+    const result = await generateDraft(question, { env, retrieve, request: async () => reply(selection) });
+    assert.deepEqual(result, { code: 'fallback', sources: evidence.map(item => item.source) }, selection);
+  }
+});
+
 test('cancellation stops an in-flight generation and skips calls after cancelled retrieval', async () => {
   const controller = new AbortController();
   let calls = 0;
